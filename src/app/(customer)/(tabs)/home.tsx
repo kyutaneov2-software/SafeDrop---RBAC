@@ -1,32 +1,48 @@
-// src/app/(customer)/home.tsx
+/**
+ * src/app/(customer)/(tabs)/home.tsx
+ *
+ * The main dashboard for the Customer.
+ * Displays locker status, allows creation of new delivery slots,
+ * and shows a summary of incoming parcels.
+ */
 import { useCallback, useState } from "react";
 import {
     View,
     Text,
     ScrollView,
-    TextInput,
-    Pressable,
-    Switch,
     StyleSheet,
-    ActivityIndicator,
     Alert,
+    RefreshControl,
+    Switch,
+    ActivityIndicator,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
+import {
+    Wifi,
+    WifiOff,
+    Package,
+    PackageCheck,
+    ShieldCheck,
+} from "lucide-react-native";
 import {
     getLockerStatus,
     listCustomerParcels,
     createExpectedParcel,
     CustomerParcel,
 } from "@/lib/parcels";
-import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CustomerHome() {
     const [locker, setLocker] =
         useState<Awaited<ReturnType<typeof getLockerStatus>>>(null);
     const [parcels, setParcels] = useState<CustomerParcel[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
 
-    // form
+    // Form state
     const [description, setDescription] = useState("");
     const [makePublic, setMakePublic] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -43,6 +59,7 @@ export default function CustomerHome() {
             Alert.alert("Could not load data", e?.message ?? "Unknown error");
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     }, []);
 
@@ -52,9 +69,17 @@ export default function CustomerHome() {
         }, [load]),
     );
 
+    const onRefresh = useCallback(() => {
+        setRefreshing(true);
+        load();
+    }, [load]);
+
     async function handleExpect() {
         if (!description.trim()) {
-            Alert.alert("Add a description", 'e.g. "Shoes from Shopee"');
+            Alert.alert(
+                "Missing Info",
+                'Please enter a description (e.g. "Shoes from Shopee").',
+            );
             return;
         }
         setSubmitting(true);
@@ -65,19 +90,15 @@ export default function CustomerHome() {
                 makePublic,
             });
             Alert.alert(
-                makePublic ? "Posted to rider pool" : "Private delivery code",
-                `Delivery code: ${created.delivery_code}\n\n` +
-                    (makePublic
-                        ? "Any rider can claim it from the Pool tab."
-                        : "Share this code with your rider to claim it."),
+                makePublic ? "Added to Pool" : "Private Code Generated",
+                makePublic
+                    ? "Any available rider can now claim this parcel."
+                    : `Share this code with your rider:\n\n${created.delivery_code}`,
             );
             setDescription("");
             load();
         } catch (e: any) {
-            Alert.alert(
-                "Could not create parcel",
-                e?.message ?? "Unknown error",
-            );
+            Alert.alert("Error", e?.message ?? "Could not create parcel");
         } finally {
             setSubmitting(false);
         }
@@ -86,7 +107,7 @@ export default function CustomerHome() {
     if (loading) {
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator color={Colors.primary} size="large" />
             </View>
         );
     }
@@ -97,152 +118,205 @@ export default function CustomerHome() {
     const readyToRetrieve = parcels.filter((p) => p.status === "delivered");
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
-            {/* Locker status card */}
-            <View style={styles.card}>
-                <View style={styles.row}>
-                    <Text style={styles.cardLabel}>Your locker</Text>
-                    <View
-                        style={[
-                            styles.dot,
-                            {
-                                backgroundColor: locker?.is_online
-                                    ? "#22c55e"
-                                    : "#ef4444",
-                            },
-                        ]}
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>
+            <ScrollView
+                contentContainerStyle={styles.container}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={Colors.primary}
+                    />
+                }
+            >
+                {/* Locker Status Card */}
+                <View style={styles.card}>
+                    <View style={styles.row}>
+                        <View style={styles.row}>
+                            <ShieldCheck size={20} color={Colors.primary} />
+                            <Text style={styles.cardLabel}>Your Locker</Text>
+                        </View>
+                        <View
+                            style={[
+                                styles.badge,
+                                {
+                                    backgroundColor: locker?.is_online
+                                        ? "#D1FAE5"
+                                        : "#FEE2E2",
+                                },
+                            ]}
+                        >
+                            {locker?.is_online ? (
+                                <Wifi size={14} color={Colors.success} />
+                            ) : (
+                                <WifiOff size={14} color={Colors.danger} />
+                            )}
+                            <Text
+                                style={[
+                                    styles.badgeText,
+                                    {
+                                        color: locker?.is_online
+                                            ? Colors.success
+                                            : Colors.danger,
+                                    },
+                                ]}
+                            >
+                                {locker?.is_online ? "Online" : "Offline"}
+                            </Text>
+                        </View>
+                    </View>
+                    <Text style={styles.lockerLine}>
+                        {locker ? locker.device_id : "No locker assigned"}
+                    </Text>
+
+                    {locker && !locker.is_online && (
+                        <View style={styles.warningBanner}>
+                            <Text style={styles.warningText}>
+                                Locker is currently offline.
+                            </Text>
+                            <Text style={styles.warningSub}>
+                                Please ensure it is plugged in. Riders cannot
+                                drop off parcels.
+                            </Text>
+                        </View>
+                    )}
+                </View>
+
+                {/* Ready to Retrieve Banner */}
+                {readyToRetrieve.length > 0 && (
+                    <View style={[styles.card, styles.alertCard]}>
+                        <View style={styles.row}>
+                            <PackageCheck size={24} color={Colors.primary} />
+                            <Text style={styles.alertTitle}>
+                                {readyToRetrieve.length} Parcel
+                                {readyToRetrieve.length > 1 ? "s" : ""} Waiting
+                            </Text>
+                        </View>
+                        <Text style={styles.muted}>
+                            Open the locker from the Parcels tab to retrieve.
+                        </Text>
+                    </View>
+                )}
+
+                {/* Expect a Parcel Form */}
+                <View style={styles.card}>
+                    <Text style={styles.cardLabel}>Expect a Parcel</Text>
+                    <Input
+                        placeholder="Description (e.g. Shoes from Shopee)"
+                        value={description}
+                        onChangeText={setDescription}
+                    />
+                    <View style={styles.switchRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.switchLabel}>
+                                Post to Public Pool
+                            </Text>
+                            <Text style={styles.hint}>
+                                {makePublic
+                                    ? "Any rider can claim it."
+                                    : "Generate a private code."}
+                            </Text>
+                        </View>
+                        <Switch
+                            value={makePublic}
+                            onValueChange={setMakePublic}
+                            trackColor={{
+                                true: Colors.primary,
+                                false: Colors.border,
+                            }}
+                        />
+                    </View>
+                    <Button
+                        title="Create Delivery Slot"
+                        onPress={handleExpect}
+                        loading={submitting}
+                        style={{ marginTop: Spacing.sm }}
                     />
                 </View>
-                <Text style={styles.lockerLine}>
-                    {locker
-                        ? `${locker.is_online ? "Online" : "Offline"} • ${locker.device_id}`
-                        : "No locker assigned"}
-                </Text>
-                {locker?.last_heartbeat && (
-                    <Text style={styles.muted}>
-                        Last seen:{" "}
-                        {new Date(locker.last_heartbeat).toLocaleTimeString()}
-                    </Text>
-                )}
-            </View>
 
-            {/* Ready to retrieve banner */}
-            {readyToRetrieve.length > 0 && (
-                <View style={[styles.card, styles.alertCard]}>
-                    <Text style={styles.alertTitle}>
-                        📦 {readyToRetrieve.length} parcel
-                        {readyToRetrieve.length > 1 ? "s" : ""} waiting
-                    </Text>
+                {/* Incoming Summary */}
+                <View style={styles.card}>
+                    <View style={styles.row}>
+                        <View style={styles.row}>
+                            <Package size={20} color={Colors.textMuted} />
+                            <Text style={styles.cardLabel}>Incoming</Text>
+                        </View>
+                    </View>
                     <Text style={styles.muted}>
-                        Open the locker from Parcels tab to retrieve.
+                        {incoming.length === 0
+                            ? "Nothing on the way."
+                            : `${incoming.length} parcel(s) in transit.`}
                     </Text>
                 </View>
-            )}
-
-            {/* Expect a parcel form */}
-            <View style={styles.card}>
-                <Text style={styles.cardLabel}>Expect a parcel</Text>
-                <TextInput
-                    style={styles.input}
-                    placeholder="Description (e.g. Shoes from Shopee)"
-                    value={description}
-                    onChangeText={setDescription}
-                />
-                <View style={styles.switchRow}>
-                    <Text style={styles.switchLabel}>Post to rider pool</Text>
-                    <Switch value={makePublic} onValueChange={setMakePublic} />
-                </View>
-                <Text style={styles.hint}>
-                    {makePublic
-                        ? "Any available rider can claim this parcel."
-                        : "You'll get a private delivery code to share with your rider."}
-                </Text>
-                <Pressable
-                    style={[styles.button, submitting && styles.disabled]}
-                    onPress={handleExpect}
-                    disabled={submitting}
-                >
-                    {submitting ? (
-                        <ActivityIndicator color="#fff" />
-                    ) : (
-                        <Text style={styles.buttonText}>
-                            Create delivery slot
-                        </Text>
-                    )}
-                </Pressable>
-            </View>
-
-            {/* Incoming summary */}
-            <View style={styles.card}>
-                <Text style={styles.cardLabel}>Incoming</Text>
-                <Text style={styles.muted}>
-                    {incoming.length === 0
-                        ? "Nothing on the way."
-                        : `${incoming.length} parcel(s) in transit.`}
-                </Text>
-            </View>
-
-            <Pressable
-                style={styles.signOut}
-                onPress={() => supabase.auth.signOut()}
-            >
-                <Text style={styles.signOutText}>Sign out</Text>
-            </Pressable>
-        </ScrollView>
+            </ScrollView>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    container: { padding: 16, gap: 12 },
-    card: {
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: "#e5e5e5",
-        backgroundColor: "#fff",
-        gap: 8,
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    center: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Colors.background,
     },
-    alertCard: { borderColor: "#0ea5e9", backgroundColor: "#eff6ff" },
-    alertTitle: { fontSize: 16, fontWeight: "700", color: "#0c4a6e" },
+    container: { padding: Spacing.md, gap: Spacing.md },
+    card: {
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        backgroundColor: Colors.surface,
+        gap: Spacing.sm,
+        ...Shadows.sm,
+    },
+    alertCard: {
+        borderColor: Colors.primary,
+        backgroundColor: Colors.primaryLight,
+    },
+    alertTitle: {
+        ...Typography.h3,
+        color: Colors.primaryDark,
+        marginLeft: Spacing.sm,
+    },
     cardLabel: {
-        fontSize: 13,
-        fontWeight: "600",
-        color: "#666",
-        textTransform: "uppercase",
-        letterSpacing: 0.5,
+        ...Typography.bodyBold,
+        color: Colors.textMuted,
+        marginLeft: Spacing.xs,
     },
     row: {
         flexDirection: "row",
-        justifyContent: "space-between",
         alignItems: "center",
+        justifyContent: "space-between",
     },
-    dot: { width: 10, height: 10, borderRadius: 5 },
-    lockerLine: { fontSize: 16, fontWeight: "600" },
-    muted: { fontSize: 13, color: "#666" },
-    input: {
-        borderWidth: 1,
-        borderColor: "#ccc",
-        borderRadius: 8,
-        padding: 12,
-        fontSize: 15,
+    lockerLine: { ...Typography.h2, marginTop: Spacing.xs },
+    badge: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: Spacing.sm,
+        paddingVertical: 4,
+        borderRadius: 20,
+        gap: 4,
     },
+    badgeText: { fontSize: 12, fontWeight: "700" },
+    muted: { ...Typography.body, color: Colors.textMuted },
     switchRow: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
+        marginBottom: Spacing.sm,
     },
-    switchLabel: { fontSize: 14, fontWeight: "500" },
-    hint: { fontSize: 12, color: "#666" },
-    button: {
-        backgroundColor: "#0ea5e9",
-        padding: 14,
+    switchLabel: { ...Typography.bodyBold },
+    hint: { ...Typography.caption, marginTop: 2 },
+    warningBanner: {
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#F87171",
+        padding: Spacing.sm,
         borderRadius: 8,
-        alignItems: "center",
-        marginTop: 4,
+        marginTop: Spacing.sm,
     },
-    buttonText: { color: "#fff", fontWeight: "600" },
-    disabled: { opacity: 0.6 },
-    signOut: { padding: 12, alignItems: "center", marginTop: 8 },
-    signOutText: { color: "#ef4444", fontWeight: "500" },
+    warningText: { color: "#B91C1C", fontWeight: "700", fontSize: 14 },
+    warningSub: { color: "#991B1B", fontSize: 12, marginTop: 2 },
 });

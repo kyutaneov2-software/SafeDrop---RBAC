@@ -1,4 +1,9 @@
-// src/app/(customer)/parcels/index.tsx
+/**
+ * src/app/(customer)/(tabs)/parcels/index.tsx
+ *
+ * Displays a scrollable list of all parcels belonging to the Customer.
+ * Uses color-coded status badges for quick visual parsing.
+ */
 import { useCallback, useState } from "react";
 import {
     View,
@@ -6,29 +11,34 @@ import {
     FlatList,
     Pressable,
     StyleSheet,
-    ActivityIndicator,
     RefreshControl,
-    Alert,
+    ActivityIndicator,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { Package, Box, ChevronRight } from "lucide-react-native";
 import { listCustomerParcels, CustomerParcel } from "@/lib/parcels";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const STATUS_LABEL: Record<CustomerParcel["status"], string> = {
-    pool_open: "Awaiting rider",
-    assigned: "Rider assigned",
-    in_transit: "On the way",
-    delivered: "In your locker",
+    pool_open: "Awaiting Rider",
+    assigned: "Rider Assigned",
+    in_transit: "On the Way",
+    delivered: "In Locker",
     retrieved: "Retrieved",
     cancelled: "Cancelled",
 };
 
-const STATUS_COLOR: Record<CustomerParcel["status"], string> = {
-    pool_open: "#f59e0b",
-    assigned: "#3b82f6",
-    in_transit: "#8b5cf6",
-    delivered: "#22c55e",
-    retrieved: "#6b7280",
-    cancelled: "#ef4444",
+const STATUS_COLOR: Record<
+    CustomerParcel["status"],
+    { bg: string; text: string }
+> = {
+    pool_open: { bg: "#FEF3C7", text: "#92400E" }, // Warning/Amber
+    assigned: { bg: "#DBEAFE", text: "#1E40AF" }, // Info/Blue
+    in_transit: { bg: "#E0E7FF", text: "#3730A3" }, // Indigo
+    delivered: { bg: "#D1FAE5", text: "#065F46" }, // Success/Green
+    retrieved: { bg: "#F3F4F6", text: "#374151" }, // Neutral/Gray
+    cancelled: { bg: "#FEE2E2", text: "#991B1B" }, // Danger/Red
 };
 
 export default function ParcelsList() {
@@ -41,10 +51,7 @@ export default function ParcelsList() {
         try {
             setItems(await listCustomerParcels());
         } catch (e: any) {
-            Alert.alert(
-                "Could not load parcels",
-                e?.message ?? "Unknown error",
-            );
+            console.error(e);
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -60,95 +67,152 @@ export default function ParcelsList() {
     if (loading)
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
 
     return (
-        <FlatList
-            data={items}
-            keyExtractor={(it) => it.id}
-            contentContainerStyle={styles.list}
-            refreshControl={
-                <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={() => {
-                        setRefreshing(true);
-                        load();
-                    }}
-                />
-            }
-            ListEmptyComponent={
-                <View style={styles.empty}>
-                    <Text style={styles.emptyTitle}>No parcels yet</Text>
-                    <Text style={styles.emptySub}>
-                        Create one from the Home tab.
-                    </Text>
-                </View>
-            }
-            renderItem={({ item }) => (
-                <Pressable
-                    style={styles.card}
-                    onPress={() =>
-                        router.push(`/(customer)/parcels/${item.id}`)
-                    }
-                >
-                    <View style={styles.row}>
-                        <Text style={styles.cardTitle}>
-                            {item.description ?? "Untitled"}
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>
+            <FlatList
+                data={items}
+                keyExtractor={(it) => it.id}
+                contentContainerStyle={styles.list}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            load();
+                        }}
+                        tintColor={Colors.primary}
+                    />
+                }
+                ListEmptyComponent={
+                    <View style={styles.empty}>
+                        <Box size={64} color={Colors.border} />
+                        <Text style={styles.emptyTitle}>No Parcels Yet</Text>
+                        <Text style={styles.emptySub}>
+                            Create a delivery slot from the Home tab.
                         </Text>
-                        <View
-                            style={[
-                                styles.badge,
-                                { backgroundColor: STATUS_COLOR[item.status] },
-                            ]}
-                        >
-                            <Text style={styles.badgeText}>
-                                {STATUS_LABEL[item.status]}
+                    </View>
+                }
+                renderItem={({ item }) => (
+                    <Pressable
+                        style={styles.card}
+                        onPress={() =>
+                            router.push(`/(customer)/parcels/${item.id}`)
+                        }
+                    >
+                        <View style={styles.cardHeader}>
+                            <View style={styles.iconBox}>
+                                <Package size={20} color={Colors.primary} />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                                <Text
+                                    style={styles.cardTitle}
+                                    numberOfLines={1}
+                                >
+                                    {item.description ?? "Untitled Parcel"}
+                                </Text>
+                                <Text style={styles.meta}>
+                                    {new Date(
+                                        item.created_at,
+                                    ).toLocaleDateString()}
+                                </Text>
+                            </View>
+                            <ChevronRight size={20} color={Colors.textMuted} />
+                        </View>
+
+                        <View style={styles.cardFooter}>
+                            <View
+                                style={[
+                                    styles.badge,
+                                    {
+                                        backgroundColor:
+                                            STATUS_COLOR[item.status].bg,
+                                    },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.badgeText,
+                                        {
+                                            color: STATUS_COLOR[item.status]
+                                                .text,
+                                        },
+                                    ]}
+                                >
+                                    {STATUS_LABEL[item.status]}
+                                </Text>
+                            </View>
+                            <Text style={styles.codeText}>
+                                Code:{" "}
+                                <Text style={{ fontWeight: "700" }}>
+                                    {item.delivery_code ?? "—"}
+                                </Text>
                             </Text>
                         </View>
-                    </View>
-                    <Text style={styles.meta}>
-                        Code:{" "}
-                        <Text style={styles.code}>
-                            {item.delivery_code ?? "—"}
-                        </Text>
-                        {item.delivery_code_is_public
-                            ? " (public)"
-                            : " (private)"}
-                    </Text>
-                    <Text style={styles.meta}>
-                        {new Date(item.created_at).toLocaleString()}
-                    </Text>
-                </Pressable>
-            )}
-        />
+                    </Pressable>
+                )}
+            />
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    list: { padding: 16, gap: 12 },
-    empty: { padding: 40, alignItems: "center", gap: 6 },
-    emptyTitle: { fontSize: 16, fontWeight: "600" },
-    emptySub: { fontSize: 14, color: "#666" },
-    card: {
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: "#e5e5e5",
-        backgroundColor: "#fff",
-        gap: 4,
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    center: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Colors.background,
     },
-    row: {
+    list: { padding: Spacing.md, gap: Spacing.md },
+    empty: {
+        padding: Spacing.xl,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: Spacing.xxl,
+        gap: Spacing.sm,
+    },
+    emptyTitle: { ...Typography.h3, color: Colors.textMuted },
+    emptySub: { ...Typography.body, color: Colors.textMuted },
+    card: {
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        backgroundColor: Colors.surface,
+        ...Shadows.sm,
+    },
+    cardHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: Spacing.md,
+    },
+    iconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: Colors.primaryLight,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    cardTitle: { ...Typography.bodyBold, flex: 1 },
+    meta: { ...Typography.caption, marginTop: 2 },
+    cardFooter: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        gap: 8,
+        borderTopWidth: 1,
+        borderTopColor: Colors.border,
+        paddingTop: Spacing.sm,
     },
-    cardTitle: { fontSize: 16, fontWeight: "600", flex: 1 },
-    badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-    badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-    meta: { fontSize: 13, color: "#555" },
-    code: { fontFamily: "monospace", fontWeight: "700", color: "#0ea5e9" },
+    badge: {
+        paddingHorizontal: Spacing.sm,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    badgeText: { fontSize: 11, fontWeight: "700" },
+    codeText: { ...Typography.caption, color: Colors.textMuted },
 });

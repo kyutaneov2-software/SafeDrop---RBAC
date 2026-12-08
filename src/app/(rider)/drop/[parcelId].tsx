@@ -1,17 +1,25 @@
-// src/app/(rider)/drop/[parcelId].tsx
+/**
+ * src/app/(rider)/drop/[parcelId].tsx
+ *
+ * The core workflow for the Rider. Features a step-by-step layout:
+ * 1. Unlock the locker.
+ * 2. Take a delivery photo.
+ * 3. Confirm the drop (with offline safety checks).
+ */
 import { useCallback, useState } from "react";
 import {
     View,
     Text,
     ScrollView,
-    Pressable,
     Image,
     StyleSheet,
     ActivityIndicator,
     Alert,
+    Pressable,
 } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { Unlock, Camera, CheckCircle2, WifiOff } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
 import {
     getParcel,
@@ -20,6 +28,9 @@ import {
     ClaimedParcel,
     RpcError,
 } from "@/lib/parcels";
+import { Button } from "@/components/ui/Button";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type UnlockState = "idle" | "sending" | "waiting";
 
@@ -40,9 +51,9 @@ export default function DropScreen() {
                     setParcel(await getParcel(parcelId));
                 } catch (e: any) {
                     Alert.alert(
-                        "Could not load parcel",
-                        e?.message ?? "Unknown error",
-                        [{ text: "Back", onPress: () => router.back() }],
+                        "Error",
+                        e?.message ?? "Could not load parcel",
+                        [{ text: "Go Back", onPress: () => router.back() }],
                     );
                 } finally {
                     setLoading(false);
@@ -57,16 +68,10 @@ export default function DropScreen() {
         try {
             await requestUnlock(parcel.id);
             setUnlockState("waiting");
-            // ESP32 polls every 3s. Hide the spinner after ~6s — enough time for
-            // the servo to fire and the rider to see the door open physically.
             setTimeout(() => setUnlockState("idle"), 6000);
         } catch (e: any) {
             setUnlockState("idle");
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
-                Alert.alert(
-                    "2FA required",
-                    "Please verify your authenticator code.",
-                );
                 router.replace("/(auth)/mfa-challenge");
                 return;
             }
@@ -91,34 +96,21 @@ export default function DropScreen() {
     }
 
     async function handleConfirmDrop() {
-        if (!parcel || !photoUri) {
-            Alert.alert(
-                "Photo required",
-                "Please capture a photo of the parcel in the locker.",
-            );
-            return;
-        }
+        if (!parcel || !photoUri) return;
+
         const {
             data: { user },
         } = await supabase.auth.getUser();
-        if (!user) {
-            Alert.alert("Session expired", "Please sign in again.");
-            return;
-        }
+        if (!user) return Alert.alert("Session expired. Please sign in again.");
+
         setSubmitting(true);
         try {
             await uploadPhotoAndConfirmDrop(parcel.id, user.id, photoUri);
-            Alert.alert(
-                "Drop confirmed",
-                "Parcel delivered. Customer notified.",
-                [{ text: "OK", onPress: () => router.back() }],
-            );
+            Alert.alert("Success", "Parcel delivered. Customer notified.", [
+                { text: "OK", onPress: () => router.back() },
+            ]);
         } catch (e: any) {
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
-                Alert.alert(
-                    "2FA required",
-                    "Please verify your authenticator code.",
-                );
                 router.replace("/(auth)/mfa-challenge");
                 return;
             }
@@ -128,143 +120,225 @@ export default function DropScreen() {
         }
     }
 
-    if (loading) {
+    if (loading)
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
-    }
-    if (!parcel) {
-        return (
-            <View style={styles.center}>
-                <Text>Parcel not available.</Text>
-                <Pressable
-                    onPress={() => router.back()}
-                    style={{ marginTop: 12 }}
-                >
-                    <Text style={{ color: "#0ea5e9" }}>Go back</Text>
-                </Pressable>
-            </View>
-        );
-    }
+    if (!parcel) return null;
+
+    const isOffline = !parcel.lockers?.is_online;
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
-            <Text style={styles.title}>
-                {parcel.description ?? "Untitled parcel"}
-            </Text>
-            <Text style={styles.meta}>Status: {parcel.status}</Text>
-            <Text style={styles.meta}>
-                Delivery code:{" "}
-                <Text style={styles.code}>{parcel.delivery_code ?? "—"}</Text>
-            </Text>
-
-            {/* Step 1 — Open locker */}
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>1. Open the locker</Text>
-                <Pressable
-                    style={[
-                        styles.button,
-                        unlockState !== "idle" && styles.disabled,
-                    ]}
-                    onPress={handleUnlock}
-                    disabled={unlockState !== "idle"}
-                >
-                    {unlockState === "idle" && (
-                        <Text style={styles.buttonText}>Open locker</Text>
-                    )}
-                    {unlockState === "sending" && (
-                        <ActivityIndicator color="#fff" />
-                    )}
-                    {unlockState === "waiting" && (
-                        <Text style={styles.buttonText}>Locker unlocking…</Text>
-                    )}
-                </Pressable>
-                {unlockState === "waiting" && (
-                    <Text style={styles.hint}>
-                        The door will open in a few seconds.
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>
+            <ScrollView contentContainerStyle={styles.container}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <Text style={styles.title}>
+                        {parcel.description ?? "Untitled Parcel"}
                     </Text>
-                )}
-            </View>
+                    <Text style={styles.codeLabel}>
+                        Code:{" "}
+                        <Text style={styles.codeValue}>
+                            {parcel.delivery_code ?? "—"}
+                        </Text>
+                    </Text>
+                </View>
 
-            {/* Step 2 — Photo */}
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>
-                    2. Photograph the parcel inside
-                </Text>
-                {photoUri ? (
-                    <Image source={{ uri: photoUri }} style={styles.photo} />
-                ) : (
-                    <View style={[styles.photo, styles.photoPlaceholder]}>
-                        <Text style={{ color: "#999" }}>No photo yet</Text>
+                {/* Offline Warning */}
+                {isOffline && (
+                    <View style={styles.warningCard}>
+                        <View style={styles.row}>
+                            <WifiOff size={20} color={Colors.danger} />
+                            <Text style={styles.warningTitle}>
+                                Locker is Offline
+                            </Text>
+                        </View>
+                        <Text style={styles.warningText}>
+                            Check the ESP32 connection. You cannot open the
+                            locker right now.
+                        </Text>
                     </View>
                 )}
-                <Pressable
-                    style={styles.secondaryBtn}
-                    onPress={handlePickPhoto}
-                >
-                    <Text style={styles.secondaryText}>
-                        {photoUri ? "Retake photo" : "Take photo"}
-                    </Text>
-                </Pressable>
-            </View>
 
-            {/* Step 3 — Confirm */}
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>3. Confirm drop</Text>
-                <Pressable
-                    style={[
-                        styles.button,
-                        (submitting || !photoUri) && styles.disabled,
-                    ]}
-                    onPress={handleConfirmDrop}
-                    disabled={submitting || !photoUri}
-                >
-                    {submitting ? (
-                        <ActivityIndicator color="#fff" />
+                {/* Step 1: Unlock */}
+                <View style={styles.stepCard}>
+                    <View style={styles.stepHeader}>
+                        <View style={styles.stepNumber}>
+                            <Text style={styles.stepNumText}>1</Text>
+                        </View>
+                        <Text style={styles.stepTitle}>Open Locker</Text>
+                    </View>
+                    <Text style={styles.stepDesc}>
+                        Tap to trigger the ESP32 and open the physical locker
+                        door.
+                    </Text>
+
+                    <Button
+                        title={
+                            unlockState === "waiting"
+                                ? "Locker Unlocking..."
+                                : "Open Locker"
+                        }
+                        onPress={handleUnlock}
+                        loading={unlockState === "sending"}
+                        disabled={unlockState !== "idle" || isOffline}
+                        icon={<Unlock size={18} color="#fff" />}
+                        style={{ marginTop: Spacing.md }}
+                    />
+                </View>
+
+                {/* Step 2: Photo */}
+                <View style={styles.stepCard}>
+                    <View style={styles.stepHeader}>
+                        <View style={styles.stepNumber}>
+                            <Text style={styles.stepNumText}>2</Text>
+                        </View>
+                        <Text style={styles.stepTitle}>Photograph Parcel</Text>
+                    </View>
+                    <Text style={styles.stepDesc}>
+                        Take a photo showing the parcel safely inside the
+                        locker.
+                    </Text>
+
+                    {photoUri ? (
+                        <View style={styles.photoContainer}>
+                            <Image
+                                source={{ uri: photoUri }}
+                                style={styles.photo}
+                            />
+                        </View>
                     ) : (
-                        <Text style={styles.buttonText}>Confirm drop</Text>
+                        <Pressable
+                            style={styles.photoPlaceholder}
+                            onPress={handlePickPhoto}
+                        >
+                            <Camera size={32} color={Colors.textMuted} />
+                            <Text style={styles.photoText}>
+                                Tap to open camera
+                            </Text>
+                        </Pressable>
                     )}
-                </Pressable>
-                <Text style={styles.hint}>
-                    The customer will be notified that their parcel is inside.
-                </Text>
-            </View>
-        </ScrollView>
+
+                    {photoUri && (
+                        <Button
+                            title="Retake Photo"
+                            variant="outline"
+                            onPress={handlePickPhoto}
+                            style={{ marginTop: Spacing.sm }}
+                        />
+                    )}
+                </View>
+
+                {/* Step 3: Confirm */}
+                <View style={styles.stepCard}>
+                    <View style={styles.stepHeader}>
+                        <View style={styles.stepNumber}>
+                            <Text style={styles.stepNumText}>3</Text>
+                        </View>
+                        <Text style={styles.stepTitle}>Confirm Drop</Text>
+                    </View>
+                    <Text style={styles.stepDesc}>
+                        Close the locker door and confirm delivery.
+                    </Text>
+
+                    <Button
+                        title="Confirm Delivery"
+                        onPress={handleConfirmDrop}
+                        loading={submitting}
+                        disabled={!photoUri || submitting}
+                        icon={<CheckCircle2 size={18} color="#fff" />}
+                        style={{ marginTop: Spacing.md }}
+                    />
+                </View>
+            </ScrollView>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    container: { padding: 20, gap: 16 },
-    title: { fontSize: 22, fontWeight: "700" },
-    meta: { fontSize: 14, color: "#555" },
-    code: { fontFamily: "monospace", fontWeight: "700", color: "#0ea5e9" },
-    section: { marginTop: 12, gap: 8 },
-    sectionTitle: { fontSize: 16, fontWeight: "600" },
-    button: {
-        backgroundColor: "#0ea5e9",
-        padding: 14,
-        borderRadius: 8,
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    center: {
+        flex: 1,
         alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Colors.background,
     },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
-    secondaryBtn: {
+    container: { padding: Spacing.md, gap: Spacing.md },
+    header: { marginBottom: Spacing.sm },
+    title: { ...Typography.h2 },
+    codeLabel: {
+        ...Typography.body,
+        color: Colors.textMuted,
+        marginTop: Spacing.xs,
+    },
+    codeValue: {
+        ...Typography.bodyBold,
+        color: Colors.primary,
+        letterSpacing: 1,
+    },
+    warningCard: {
+        backgroundColor: "#FEF2F2",
         borderWidth: 1,
-        borderColor: "#0ea5e9",
-        padding: 12,
-        borderRadius: 8,
+        borderColor: "#F87171",
+        padding: Spacing.md,
+        borderRadius: 16,
+        gap: Spacing.xs,
+    },
+    row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+    warningTitle: { color: "#B91C1C", fontWeight: "700", fontSize: 16 },
+    warningText: { color: "#991B1B", fontSize: 13, lineHeight: 18 },
+    stepCard: {
+        backgroundColor: Colors.surface,
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        ...Shadows.sm,
+    },
+    stepHeader: {
+        flexDirection: "row",
         alignItems: "center",
+        gap: Spacing.sm,
+        marginBottom: Spacing.xs,
     },
-    secondaryText: { color: "#0ea5e9", fontWeight: "600" },
-    disabled: { opacity: 0.6 },
-    hint: { fontSize: 12, color: "#666", marginTop: 4 },
-    photo: {
-        width: "100%",
-        aspectRatio: 4 / 3,
-        borderRadius: 8,
-        backgroundColor: "#f3f4f6",
+    stepNumber: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: Colors.primary,
+        alignItems: "center",
+        justifyContent: "center",
     },
-    photoPlaceholder: { alignItems: "center", justifyContent: "center" },
+    stepNumText: { color: Colors.surface, fontSize: 12, fontWeight: "700" },
+    stepTitle: { ...Typography.h3 },
+    stepDesc: {
+        ...Typography.body,
+        color: Colors.textMuted,
+        marginBottom: Spacing.sm,
+        lineHeight: 20,
+    },
+    photoContainer: {
+        borderRadius: 12,
+        overflow: "hidden",
+        backgroundColor: Colors.inputBackground,
+    },
+    photo: { width: "100%", aspectRatio: 4 / 3 },
+    photoPlaceholder: {
+        height: 140,
+        borderRadius: 12,
+        backgroundColor: Colors.inputBackground,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: Spacing.sm,
+        borderWidth: 2,
+        borderColor: Colors.border,
+        borderStyle: "dashed",
+    },
+    photoText: {
+        ...Typography.body,
+        color: Colors.textMuted,
+        fontWeight: "500",
+    },
 });

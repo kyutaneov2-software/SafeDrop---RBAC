@@ -1,3 +1,10 @@
+/**
+ * src/app/(rider)/(tabs)/pool.tsx
+ *
+ * The Rider's dashboard for finding work.
+ * Features a manual code entry section for private deliveries and a
+ * scrollable list of public parcels.
+ */
 import { useCallback, useState } from "react";
 import {
     View,
@@ -8,9 +15,11 @@ import {
     ActivityIndicator,
     RefreshControl,
     Alert,
-    TextInput,
+    KeyboardAvoidingView,
+    Platform,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { Package, KeyRound, ChevronRight, Clock } from "lucide-react-native";
 import {
     listPool,
     claimParcel,
@@ -18,6 +27,10 @@ import {
     PoolParcel,
     RpcError,
 } from "@/lib/parcels";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PoolScreen() {
     const router = useRouter();
@@ -26,7 +39,6 @@ export default function PoolScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [claimingId, setClaimingId] = useState<string | null>(null);
 
-    // New state for private code claim
     const [privateCode, setPrivateCode] = useState("");
     const [claimingCode, setClaimingCode] = useState(false);
 
@@ -57,7 +69,7 @@ export default function PoolScreen() {
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
                 Alert.alert(
                     "2FA required",
-                    "Please verify your authenticator code to continue.",
+                    "Please verify your authenticator code.",
                 );
                 router.replace("/(auth)/mfa-challenge");
                 return;
@@ -86,7 +98,7 @@ export default function PoolScreen() {
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
                 Alert.alert(
                     "2FA required",
-                    "Please verify your authenticator code to continue.",
+                    "Please verify your authenticator code.",
                 );
                 router.replace("/(auth)/mfa-challenge");
                 return;
@@ -94,7 +106,7 @@ export default function PoolScreen() {
             if (e.message?.includes("INVALID_CODE_OR_UNAVAILABLE")) {
                 Alert.alert(
                     "Invalid code",
-                    "This code is wrong, already used, or the parcel is no longer available.",
+                    "This code is wrong, used, or unavailable.",
                 );
             } else {
                 Alert.alert("Claim failed", e?.message ?? "Unknown error");
@@ -104,148 +116,164 @@ export default function PoolScreen() {
         }
     }
 
-    if (loading) {
+    if (loading)
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
-    }
 
     const header = (
-        <View style={styles.headerContainer}>
-            <Text style={styles.sectionTitle}>Private Delivery</Text>
-            <View style={styles.codeRow}>
-                <TextInput
-                    style={styles.codeInput}
-                    placeholder="Enter code (e.g. A1B2C3)"
+        <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+            <View style={styles.card}>
+                <View style={styles.row}>
+                    <KeyRound size={20} color={Colors.primary} />
+                    <Text style={styles.cardTitle}>Private Delivery</Text>
+                </View>
+                <Text style={styles.hint}>
+                    Enter the code provided by the customer.
+                </Text>
+                <Input
+                    placeholder="e.g. A1B2C3"
                     autoCapitalize="characters"
                     value={privateCode}
                     onChangeText={setPrivateCode}
+                    style={{ marginTop: Spacing.sm, marginBottom: Spacing.sm }}
                 />
-                <Pressable
-                    style={[
-                        styles.codeBtn,
-                        (!privateCode || claimingCode) && styles.disabled,
-                    ]}
+                <Button
+                    title="Claim Parcel"
                     onPress={handlePrivateClaim}
+                    loading={claimingCode}
                     disabled={!privateCode || claimingCode}
-                >
-                    {claimingCode ? (
-                        <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                        <Text style={styles.codeBtnText}>Claim</Text>
-                    )}
-                </Pressable>
+                />
             </View>
 
-            <Text style={[styles.sectionTitle, { marginTop: 24 }]}>
+            <Text style={[styles.sectionTitle, { marginTop: Spacing.lg }]}>
                 Public Pool
             </Text>
-        </View>
+        </KeyboardAvoidingView>
     );
 
     return (
-        <FlatList
-            data={items}
-            keyExtractor={(it) => it.id}
-            contentContainerStyle={styles.list}
-            ListHeaderComponent={header}
-            refreshControl={
-                <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={() => {
-                        setRefreshing(true);
-                        load();
-                    }}
-                />
-            }
-            ListEmptyComponent={
-                <View style={styles.empty}>
-                    <Text style={styles.emptyTitle}>
-                        No public parcels in the pool
-                    </Text>
-                    <Text style={styles.emptySub}>Pull down to refresh</Text>
-                </View>
-            }
-            renderItem={({ item }) => (
-                <View style={styles.card}>
-                    <Text style={styles.cardTitle}>
-                        {item.description ?? "Untitled parcel"}
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                        Expected: {item.expected_date ?? "ASAP"}
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                        Posted: {new Date(item.created_at).toLocaleString()}
-                    </Text>
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>
+            <FlatList
+                data={items}
+                keyExtractor={(it) => it.id}
+                contentContainerStyle={styles.list}
+                ListHeaderComponent={header}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            load();
+                        }}
+                        tintColor={Colors.primary}
+                    />
+                }
+                ListEmptyComponent={
+                    <View style={styles.empty}>
+                        <Package size={64} color={Colors.border} />
+                        <Text style={styles.emptyTitle}>No Public Parcels</Text>
+                        <Text style={styles.emptySub}>
+                            Pull down to refresh.
+                        </Text>
+                    </View>
+                }
+                renderItem={({ item }) => (
                     <Pressable
-                        style={[
-                            styles.claimBtn,
-                            claimingId === item.id && styles.disabled,
-                        ]}
+                        style={styles.publicCard}
                         onPress={() => handleClaim(item)}
                         disabled={claimingId === item.id}
                     >
-                        {claimingId === item.id ? (
-                            <ActivityIndicator color="#fff" />
-                        ) : (
-                            <Text style={styles.claimText}>Claim parcel</Text>
-                        )}
+                        <View style={styles.row}>
+                            <View style={styles.iconBox}>
+                                <Package size={20} color={Colors.primary} />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                                <Text style={styles.cardTitle}>
+                                    {item.description ?? "Untitled parcel"}
+                                </Text>
+                                <View style={styles.metaRow}>
+                                    <Clock size={14} color={Colors.textMuted} />
+                                    <Text style={styles.meta}>
+                                        Expected: {item.expected_date ?? "ASAP"}
+                                    </Text>
+                                </View>
+                            </View>
+                            {claimingId === item.id ? (
+                                <ActivityIndicator color={Colors.primary} />
+                            ) : (
+                                <ChevronRight
+                                    size={20}
+                                    color={Colors.textMuted}
+                                />
+                            )}
+                        </View>
                     </Pressable>
-                </View>
-            )}
-        />
+                )}
+            />
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    list: { padding: 16, gap: 12 },
-    headerContainer: { marginBottom: 16 },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: "700",
-        color: "#333",
-        marginBottom: 8,
-    },
-    codeRow: { flexDirection: "row", gap: 8 },
-    codeInput: {
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    center: {
         flex: 1,
-        borderWidth: 1,
-        borderColor: "#ccc",
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        fontSize: 16,
-        textTransform: "uppercase",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Colors.background,
     },
-    codeBtn: {
-        backgroundColor: "#0ea5e9",
-        paddingHorizontal: 20,
-        borderRadius: 8,
+    list: { padding: Spacing.md, gap: Spacing.md },
+    card: {
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        backgroundColor: Colors.surface,
+        ...Shadows.sm,
+    },
+    row: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: Spacing.sm,
+    },
+    cardTitle: { ...Typography.bodyBold },
+    hint: { ...Typography.caption, marginBottom: Spacing.xs },
+    sectionTitle: { ...Typography.h3, marginBottom: Spacing.sm },
+    empty: {
+        padding: Spacing.xl,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: Spacing.xl,
+        gap: Spacing.sm,
+    },
+    emptyTitle: { ...Typography.h3, color: Colors.textMuted },
+    emptySub: { ...Typography.body, color: Colors.textMuted },
+    publicCard: {
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        backgroundColor: Colors.surface,
+        ...Shadows.sm,
+    },
+    iconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: Colors.primaryLight,
+        alignItems: "center",
         justifyContent: "center",
     },
-    codeBtnText: { color: "#fff", fontWeight: "600" },
-    empty: { padding: 40, alignItems: "center", gap: 6 },
-    emptyTitle: { fontSize: 16, fontWeight: "600" },
-    emptySub: { fontSize: 14, color: "#666" },
-    card: {
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: "#e5e5e5",
-        backgroundColor: "#fff",
-        gap: 4,
-    },
-    cardTitle: { fontSize: 16, fontWeight: "600" },
-    cardMeta: { fontSize: 13, color: "#555" },
-    claimBtn: {
-        marginTop: 10,
-        backgroundColor: "#0ea5e9",
-        padding: 12,
-        borderRadius: 8,
+    metaRow: {
+        flexDirection: "row",
         alignItems: "center",
+        gap: 4,
+        marginTop: 4,
     },
-    claimText: { color: "#fff", fontWeight: "600", fontSize: 15 },
-    disabled: { opacity: 0.6 },
+    meta: { ...Typography.caption, color: Colors.textMuted },
 });

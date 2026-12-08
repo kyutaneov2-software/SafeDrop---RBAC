@@ -1,16 +1,26 @@
-// src/app/(auth)/sign-in.tsx
+/**
+ * src/app/(auth)/sign-in.tsx
+ *
+ * The primary entry point for users. Features a clean, modern aesthetic
+ * with the SafeDrop signature blue theme.
+ */
 import { useState } from "react";
 import {
     View,
     Text,
-    TextInput,
-    Pressable,
     StyleSheet,
-    ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
 } from "react-native";
 import { Link } from "expo-router";
+import { Mail, Lock } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Colors, Spacing, Typography } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignInScreen() {
     const [email, setEmail] = useState("");
@@ -27,81 +37,84 @@ export default function SignInScreen() {
         setBusy(false);
         if (error) {
             Alert.alert("Sign in failed", error.message);
-            return;
         }
-        // Root guard will react to the auth state change:
-        //  - AAL2 pending → /(auth)/mfa-challenge
-        //  - AAL2 done    → role group
     }
 
     return (
-        <View style={styles.container}>
-            <Text style={styles.title}>SafeDrop</Text>
-            <Text style={styles.subtitle}>Sign in to your account</Text>
-
-            <TextInput
-                style={styles.input}
-                placeholder="Email"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-            />
-            <TextInput
-                style={styles.input}
-                placeholder="Password"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-            />
-
-            <Pressable
-                style={styles.button}
-                onPress={handleSignIn}
-                disabled={busy}
+        <SafeAreaView style={styles.safeArea}>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={styles.container}
             >
-                {busy ? (
-                    <ActivityIndicator color="#fff" />
-                ) : (
-                    <Text style={styles.buttonText}>Sign In</Text>
-                )}
-            </Pressable>
+                <ScrollView contentContainerStyle={styles.scroll}>
+                    <View style={styles.header}>
+                        <Text style={styles.logoText}>SafeDrop.</Text>
+                        <Text style={styles.subtitle}>
+                            Sign in to access your secure locker.
+                        </Text>
+                    </View>
 
-            <Link href="/(auth)/sign-up" style={styles.link}>
-                Don't have an account? Sign up
-            </Link>
-        </View>
+                    <View style={styles.form}>
+                        <Input
+                            icon={<Mail size={20} color={Colors.textMuted} />}
+                            placeholder="Email address"
+                            autoCapitalize="none"
+                            keyboardType="email-address"
+                            value={email}
+                            onChangeText={setEmail}
+                        />
+                        <Input
+                            icon={<Lock size={20} color={Colors.textMuted} />}
+                            placeholder="Password"
+                            isPassword
+                            value={password}
+                            onChangeText={setPassword}
+                        />
+
+                        <Button
+                            title="Sign In"
+                            onPress={handleSignIn}
+                            loading={busy}
+                            style={{ marginTop: Spacing.md }}
+                        />
+                    </View>
+
+                    <View style={styles.footer}>
+                        <Text style={styles.footerText}>
+                            Don't have an account?{" "}
+                        </Text>
+                        <Link href="/(auth)/sign-up" style={styles.linkText}>
+                            Sign up
+                        </Link>
+                    </View>
+                </ScrollView>
+            </KeyboardAvoidingView>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 24, justifyContent: "center", gap: 12 },
-    title: {
-        fontSize: 32,
-        fontWeight: "700",
-        textAlign: "center",
-        marginBottom: 4,
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    container: { flex: 1 },
+    scroll: { flexGrow: 1, padding: Spacing.lg, justifyContent: "center" },
+    header: { marginBottom: Spacing.xl },
+    logoText: {
+        fontSize: 40,
+        fontWeight: "800",
+        color: Colors.primary,
+        letterSpacing: -1,
     },
     subtitle: {
-        fontSize: 16,
-        textAlign: "center",
-        marginBottom: 24,
-        color: "#666",
+        ...Typography.body,
+        color: Colors.textMuted,
+        marginTop: Spacing.xs,
     },
-    input: {
-        borderWidth: 1,
-        borderColor: "#ccc",
-        borderRadius: 8,
-        padding: 12,
-        fontSize: 16,
+    form: { width: "100%" },
+    footer: {
+        flexDirection: "row",
+        justifyContent: "center",
+        marginTop: Spacing.xl,
     },
-    button: {
-        backgroundColor: "#0ea5e9",
-        padding: 14,
-        borderRadius: 8,
-        alignItems: "center",
-        marginTop: 8,
-    },
-    buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-    link: { textAlign: "center", marginTop: 16, color: "#0ea5e9" },
+    footerText: { ...Typography.body, color: Colors.textMuted },
+    linkText: { ...Typography.bodyBold, color: Colors.primary },
 });

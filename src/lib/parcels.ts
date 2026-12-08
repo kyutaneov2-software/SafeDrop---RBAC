@@ -20,6 +20,7 @@ export type ClaimedParcel = {
     delivery_code: string | null;
     photo_url: string | null;
     delivered_at: string | null;
+    lockers?: { is_online: boolean } | null; 
 };
 
 export class RpcError extends Error {
@@ -76,12 +77,16 @@ export async function getParcel(parcelId: string): Promise<ClaimedParcel> {
     const { data, error } = await supabase
         .from("parcels")
         .select(
-            "id, locker_id, status, description, expected_date, delivery_code, photo_url, delivered_at",
+            `
+            id, locker_id, status, description, expected_date, 
+            delivery_code, photo_url, delivered_at,
+            lockers ( is_online )
+        `,
         )
         .eq("id", parcelId)
         .single();
     if (error) raiseFromError(error);
-    return data as ClaimedParcel;
+    return data as unknown as ClaimedParcel;
 }
 
 export async function requestUnlock(parcelId: string): Promise<void> {

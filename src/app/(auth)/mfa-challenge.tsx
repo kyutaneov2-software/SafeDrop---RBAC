@@ -1,139 +1,247 @@
-// src/app/(auth)/mfa-challenge.tsx
+/**
+ * src/app/(auth)/mfa-enroll.tsx
+ *
+ * First-time TOTP setup flow. Displays a QR code and allows the user
+ * to manually enter the secret. Wrapped in KeyboardAvoidingView so
+ * the input and button remain visible when the keyboard opens.
+ */
 import { useEffect, useState } from "react";
 import {
     View,
     Text,
-    TextInput,
-    Pressable,
     StyleSheet,
     ActivityIndicator,
     Alert,
+    ScrollView,
+    KeyboardAvoidingView,
+    Platform,
 } from "react-native";
+import QRCode from "react-native-qrcode-svg";
+import { Smartphone, Key } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function MfaChallengeScreen() {
-    const [factorId, setFactorId] = useState<string | null>(null);
+type EnrollData = {
+    factorId: string;
+    secret: string;
+    otpauthUri: string;
+};
+
+export default function MfaEnrollScreen() {
+    const [enroll, setEnroll] = useState<EnrollData | null>(null);
     const [code, setCode] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(true);
     const [verifying, setVerifying] = useState(false);
 
     useEffect(() => {
         (async () => {
-            const { data, error } = await supabase.auth.mfa.listFactors();
-            if (error) {
-                Alert.alert("Error", error.message);
-                setLoading(false);
-                return;
+            try {
+                const { data: factors } = await supabase.auth.mfa.listFactors();
+                const unverified = (factors?.all ?? []).filter(
+                    (f) =>
+                        f.factor_type === "totp" && f.status === "unverified",
+                );
+                for (const f of unverified) {
+                    await supabase.auth.mfa.unenroll({ factorId: f.id });
+                }
+
+                const { data, error } = await supabase.auth.mfa.enroll({
+                    factorType: "totp",
+                    friendlyName: "SafeDrop",
+                });
+                if (error || !data) throw error ?? new Error("enroll failed");
+
+                const {
+                    data: { user },
+                } = await supabase.auth.getUser();
+                const email = user?.email ?? "user";
+                const otpauthUri =
+                    data.totp.uri ??
+                    `otpauth://totp/SafeDrop:${encodeURIComponent(email)}?secret=${data.totp.secret}&issuer=SafeDrop`;
+
+                setEnroll({
+                    factorId: data.id,
+                    secret: data.totp.secret,
+                    otpauthUri,
+                });
+            } catch (e: any) {
+                Alert.alert("Enrollment failed", e?.message ?? "Unknown error");
+            } finally {
+                setBusy(false);
             }
-            // data.totp contains verified TOTP factors only
-            const verified = data?.totp?.[0];
-            if (!verified) {
-                // Shouldn't happen — guard routed us here based on nextAal === 'aal2'.
-                // If it does, sign out so the user can re-enroll.
-                await supabase.auth.signOut();
-                return;
-            }
-            setFactorId(verified.id);
-            setLoading(false);
         })();
     }, []);
 
     async function handleVerify() {
-        if (!factorId || code.length !== 6) return;
+        if (!enroll || code.length !== 6) return;
         setVerifying(true);
         const { error } = await supabase.auth.mfa.challengeAndVerify({
-            factorId,
+            factorId: enroll.factorId,
             code,
         });
         setVerifying(false);
         if (error) {
-            Alert.alert("Invalid code", "That code didn't work. Try again.");
+            Alert.alert("Invalid code", "Check the code and try again.");
             setCode("");
             return;
         }
-        // Success — guard routes away automatically.
     }
 
-    if (loading) {
+    if (busy) {
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator size="large" color={Colors.primary} />
+                <Text style={styles.loadingText}>Preparing setup...</Text>
+            </View>
+        );
+    }
+
+    if (!enroll) {
+        return (
+            <View style={styles.center}>
+                <Text style={styles.errorText}>
+                    Could not start enrollment.
+                </Text>
+                <Button
+                    title="Sign Out"
+                    onPress={() => supabase.auth.signOut()}
+                />
             </View>
         );
     }
 
     return (
-        <View style={styles.container}>
-            <Text style={styles.title}>Two-factor authentication</Text>
-            <Text style={styles.subtitle}>
-                Open your authenticator app and enter the 6-digit code for
-                SafeDrop.
-            </Text>
-
-            <TextInput
-                style={styles.input}
-                placeholder="123456"
-                keyboardType="number-pad"
-                maxLength={6}
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, ""))}
-                autoFocus
-            />
-
-            <Pressable
-                style={[
-                    styles.button,
-                    (verifying || code.length !== 6) && styles.buttonDisabled,
-                ]}
-                onPress={handleVerify}
-                disabled={verifying || code.length !== 6}
+        <SafeAreaView style={styles.safeArea}>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={styles.container}
             >
-                {verifying ? (
-                    <ActivityIndicator color="#fff" />
-                ) : (
-                    <Text style={styles.buttonText}>Verify</Text>
-                )}
-            </Pressable>
+                <ScrollView
+                    contentContainerStyle={styles.container}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={styles.iconContainer}>
+                        <Smartphone size={48} color={Colors.primary} />
+                    </View>
 
-            <Pressable
-                onPress={() => supabase.auth.signOut()}
-                style={styles.cancel}
-            >
-                <Text style={styles.cancelText}>Use a different account</Text>
-            </Pressable>
-        </View>
+                    <Text style={styles.title}>Secure your account</Text>
+                    <Text style={styles.subtitle}>
+                        Scan this QR code with Google Authenticator, Authy, or
+                        any TOTP app.
+                    </Text>
+
+                    <View style={styles.qrCard}>
+                        <QRCode value={enroll.otpauthUri} size={200} />
+                    </View>
+
+                    <View style={styles.secretContainer}>
+                        <Key size={16} color={Colors.textMuted} />
+                        <Text style={styles.secretLabel}>Manual Entry:</Text>
+                    </View>
+                    <Text selectable style={styles.secretText}>
+                        {enroll.secret}
+                    </Text>
+
+                    <Text style={styles.inputLabel}>
+                        Enter the 6-digit code
+                    </Text>
+                    <Input
+                        placeholder="000000"
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        value={code}
+                        onChangeText={(t) => setCode(t.replace(/\D/g, ""))}
+                        style={styles.otpInput}
+                    />
+
+                    <Button
+                        title="Verify & Continue"
+                        onPress={handleVerify}
+                        loading={verifying}
+                        disabled={code.length !== 6}
+                        style={{ marginTop: Spacing.md, width: "100%" }}
+                    />
+
+                    <Button
+                        title="Cancel (Sign Out)"
+                        variant="ghost"
+                        onPress={() => supabase.auth.signOut()}
+                        style={{ marginTop: Spacing.sm, width: "100%" }}
+                    />
+                </ScrollView>
+            </KeyboardAvoidingView>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 24, justifyContent: "center", gap: 12 },
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    title: { fontSize: 24, fontWeight: "700", textAlign: "center" },
-    subtitle: {
-        fontSize: 15,
-        color: "#555",
-        textAlign: "center",
-        marginBottom: 16,
-        lineHeight: 21,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: "#ccc",
-        borderRadius: 8,
-        padding: 14,
-        fontSize: 22,
-        letterSpacing: 8,
-        textAlign: "center",
-    },
-    button: {
-        backgroundColor: "#0ea5e9",
-        padding: 14,
-        borderRadius: 8,
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    container: { flexGrow: 1, padding: Spacing.lg, alignItems: "center" },
+    center: {
+        flex: 1,
         alignItems: "center",
-        marginTop: 8,
+        justifyContent: "center",
+        gap: Spacing.md,
+        backgroundColor: Colors.background,
     },
-    buttonDisabled: { opacity: 0.5 },
-    buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-    cancel: { marginTop: 16, padding: 8, alignItems: "center" },
-    cancelText: { color: "#ef4444", fontSize: 14 },
+    loadingText: {
+        ...Typography.body,
+        color: Colors.textMuted,
+        marginTop: Spacing.sm,
+    },
+    errorText: {
+        ...Typography.body,
+        color: Colors.danger,
+        marginBottom: Spacing.md,
+    },
+    iconContainer: { marginTop: Spacing.xl, marginBottom: Spacing.md },
+    title: { ...Typography.h2, textAlign: "center", marginBottom: Spacing.xs },
+    subtitle: {
+        ...Typography.body,
+        color: Colors.textMuted,
+        textAlign: "center",
+        marginBottom: Spacing.lg,
+    },
+    qrCard: {
+        padding: Spacing.lg,
+        backgroundColor: Colors.surface,
+        borderRadius: 16,
+        marginBottom: Spacing.lg,
+        ...Shadows.md,
+    },
+    secretContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: Spacing.xs,
+        marginBottom: Spacing.xs,
+    },
+    secretLabel: { ...Typography.caption, fontWeight: "600" },
+    secretText: {
+        fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+        fontSize: 14,
+        backgroundColor: Colors.inputBackground,
+        padding: Spacing.md,
+        borderRadius: 8,
+        color: Colors.text,
+        letterSpacing: 1,
+        marginBottom: Spacing.lg,
+        width: "100%",
+        textAlign: "center",
+    },
+    inputLabel: {
+        ...Typography.bodyBold,
+        alignSelf: "flex-start",
+        marginBottom: Spacing.sm,
+    },
+    otpInput: {
+        textAlign: "center",
+        fontSize: 28,
+        letterSpacing: 12,
+        fontWeight: "600",
+        color: Colors.primary,
+        width: "100%",
+    },
 });

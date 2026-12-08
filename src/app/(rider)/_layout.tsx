@@ -1,4 +1,9 @@
-// src/app/(rider)/_layout.tsx
+/**
+ * src/app/(rider)/_layout.tsx
+ *
+ * The root layout for the Rider role. Wraps the bottom tabs
+ * and the full-screen drop workflow in a Stack navigator.
+ */
 import { Stack } from "expo-router";
 
 export default function RiderLayout() {
@@ -9,7 +14,7 @@ export default function RiderLayout() {
                 name="drop/[parcelId]"
                 options={{
                     headerShown: true,
-                    title: "Drop parcel",
+                    title: "Drop Parcel",
                     headerBackTitle: "Back",
                 }}
             />

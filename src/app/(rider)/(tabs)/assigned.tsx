@@ -1,4 +1,9 @@
-// src/app/(rider)/assigned.tsx
+/**
+ * src/app/(rider)/(tabs)/assigned.tsx
+ *
+ * Displays parcels the Rider has already claimed.
+ * Tapping a card navigates to the drop-off workflow.
+ */
 import { useCallback, useState } from "react";
 import {
     View,
@@ -11,7 +16,10 @@ import {
     Alert,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { ClipboardList, ChevronRight, MapPin } from "lucide-react-native";
 import { listAssigned, ClaimedParcel } from "@/lib/parcels";
+import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AssignedScreen() {
     const router = useRouter();
@@ -23,10 +31,7 @@ export default function AssignedScreen() {
         try {
             setItems(await listAssigned());
         } catch (e: any) {
-            Alert.alert(
-                "Could not load assigned",
-                e?.message ?? "Unknown error",
-            );
+            Alert.alert("Error", e?.message ?? "Could not load assigned");
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -39,91 +44,131 @@ export default function AssignedScreen() {
         }, [load]),
     );
 
-    if (loading) {
+    if (loading)
         return (
             <View style={styles.center}>
-                <ActivityIndicator />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
-    }
 
     return (
-        <FlatList
-            data={items}
-            keyExtractor={(it) => it.id}
-            contentContainerStyle={styles.list}
-            refreshControl={
-                <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={() => {
-                        setRefreshing(true);
-                        load();
-                    }}
-                />
-            }
-            ListEmptyComponent={
-                <View style={styles.empty}>
-                    <Text style={styles.emptyTitle}>No assigned parcels</Text>
-                    <Text style={styles.emptySub}>
-                        Claim one from the Pool tab
-                    </Text>
-                </View>
-            }
-            renderItem={({ item }) => (
-                <Pressable
-                    style={styles.card}
-                    onPress={() => router.push(`/(rider)/drop/${item.id}`)}
-                >
-                    <View style={styles.row}>
-                        <Text style={styles.cardTitle}>
-                            {item.description ?? "Untitled parcel"}
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>
+            <FlatList
+                data={items}
+                keyExtractor={(it) => it.id}
+                contentContainerStyle={styles.list}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            load();
+                        }}
+                        tintColor={Colors.primary}
+                    />
+                }
+                ListEmptyComponent={
+                    <View style={styles.empty}>
+                        <ClipboardList size={64} color={Colors.border} />
+                        <Text style={styles.emptyTitle}>
+                            No Assigned Parcels
                         </Text>
-                        <Text style={styles.badge}>{item.status}</Text>
+                        <Text style={styles.emptySub}>
+                            Claim one from the Pool tab.
+                        </Text>
                     </View>
-                    <Text style={styles.cardMeta}>
-                        Delivery code:{" "}
-                        <Text style={styles.code}>
-                            {item.delivery_code ?? "—"}
-                        </Text>
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                        Expected: {item.expected_date ?? "ASAP"}
-                    </Text>
-                </Pressable>
-            )}
-        />
+                }
+                renderItem={({ item }) => (
+                    <Pressable
+                        style={styles.card}
+                        onPress={() => router.push(`/(rider)/drop/${item.id}`)}
+                    >
+                        <View style={styles.row}>
+                            <View style={styles.iconBox}>
+                                <MapPin size={20} color={Colors.primary} />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                                <Text style={styles.cardTitle}>
+                                    {item.description ?? "Untitled parcel"}
+                                </Text>
+                                <Text style={styles.code}>
+                                    Code: {item.delivery_code ?? "—"}
+                                </Text>
+                            </View>
+                            <ChevronRight size={20} color={Colors.textMuted} />
+                        </View>
+                        <View style={styles.footer}>
+                            <View
+                                style={[
+                                    styles.badge,
+                                    { backgroundColor: "#DBEAFE" },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.badgeText,
+                                        { color: "#1E40AF" },
+                                    ]}
+                                >
+                                    {item.status.toUpperCase()}
+                                </Text>
+                            </View>
+                        </View>
+                    </Pressable>
+                )}
+            />
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    list: { padding: 16, gap: 12 },
-    empty: { padding: 40, alignItems: "center", gap: 6 },
-    emptyTitle: { fontSize: 16, fontWeight: "600" },
-    emptySub: { fontSize: 14, color: "#666" },
-    card: {
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: "#e5e5e5",
-        backgroundColor: "#fff",
-        gap: 4,
-    },
-    row: {
-        flexDirection: "row",
-        justifyContent: "space-between",
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    center: {
+        flex: 1,
         alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Colors.background,
     },
-    cardTitle: { fontSize: 16, fontWeight: "600", flex: 1 },
+    list: { padding: Spacing.md, gap: Spacing.md },
+    empty: {
+        padding: Spacing.xl,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: Spacing.xl,
+        gap: Spacing.sm,
+    },
+    emptyTitle: { ...Typography.h3, color: Colors.textMuted },
+    emptySub: { ...Typography.body, color: Colors.textMuted },
+    card: {
+        padding: Spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        backgroundColor: Colors.surface,
+        ...Shadows.sm,
+    },
+    row: { flexDirection: "row", alignItems: "center" },
+    iconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: Colors.primaryLight,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    cardTitle: { ...Typography.bodyBold },
+    code: { ...Typography.caption, color: Colors.textMuted, marginTop: 2 },
+    footer: {
+        flexDirection: "row",
+        marginTop: Spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: Colors.border,
+        paddingTop: Spacing.sm,
+    },
     badge: {
-        fontSize: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
+        paddingHorizontal: Spacing.sm,
+        paddingVertical: 4,
         borderRadius: 6,
-        backgroundColor: "#f3f4f6",
-        color: "#333",
-        overflow: "hidden",
     },
-    cardMeta: { fontSize: 13, color: "#555" },
-    code: { fontFamily: "monospace", fontWeight: "700", color: "#0ea5e9" },
+    badgeText: { fontSize: 11, fontWeight: "700" },
 });

@@ -1,20 +1,58 @@
-// src/app/(auth)/profile-missing.tsx
+/**
+ * src/app/(auth)/profile-missing.tsx
+ *
+ * Fallback error screen shown if the user's auth account exists,
+ * but their public.profiles record could not be found.
+ */
 import { View, Text, StyleSheet } from "react-native";
+import { AlertTriangle } from "lucide-react-native";
+import { Button } from "@/components/ui/Button";
+import { supabase } from "@/lib/supabase";
+import { Colors, Spacing, Typography } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileMissingScreen() {
     return (
-        <View style={styles.container}>
-            <Text style={styles.title}>Account setup incomplete</Text>
-            <Text style={styles.body}>
-                We couldn't find a profile for your account. Please contact
-                support so we can finish setting up your SafeDrop access.
-            </Text>
-        </View>
+        <SafeAreaView style={styles.safeArea}>
+            <View style={styles.container}>
+                <View style={styles.iconContainer}>
+                    <AlertTriangle size={64} color={Colors.danger} />
+                </View>
+
+                <Text style={styles.title}>Account Issue</Text>
+                <Text style={styles.body}>
+                    We couldn't find your profile data. This usually happens if
+                    the database trigger failed during sign-up.
+                    {"\n\n"}
+                    Please sign out and try creating a new account, or contact
+                    support.
+                </Text>
+
+                <Button
+                    title="Sign Out"
+                    variant="outline"
+                    onPress={() => supabase.auth.signOut()}
+                    style={{ marginTop: Spacing.xl, width: "100%" }}
+                />
+            </View>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 24, justifyContent: "center", gap: 12 },
-    title: { fontSize: 22, fontWeight: "700", textAlign: "center" },
-    body: { fontSize: 15, textAlign: "center", color: "#555", lineHeight: 22 },
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    container: {
+        flex: 1,
+        padding: Spacing.xl,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    iconContainer: { marginBottom: Spacing.lg },
+    title: { ...Typography.h2, textAlign: "center", marginBottom: Spacing.md },
+    body: {
+        ...Typography.body,
+        textAlign: "center",
+        color: Colors.textMuted,
+        lineHeight: 24,
+    },
 });

@@ -1,65 +1,69 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * src/constants/theme.ts
+ *
+ * SafeDrop Design System
+ * This file contains the core design tokens for the application.
+ * Using a centralized theme ensures consistency across iOS and Android,
+ * and makes future branding updates easy to implement.
  */
 
-import '@/global.css';
-
-import { Platform } from 'react-native';
-
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
-} as const;
+    // Signature Blue Theme
+    primary: "#0A66C2", // Main brand color
+    primaryLight: "#E8F0FE", // Backgrounds for primary elements
+    primaryDark: "#004182", // Pressed states
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+    // Neutrals
+    background: "#F8FAFC", // App background
+    surface: "#FFFFFF", // Cards and modals
+    text: "#0F172A", // Primary text
+    textMuted: "#64748B", // Secondary text
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+    // Status Colors
+    success: "#10B981",
+    danger: "#EF4444",
+    warning: "#F59E0B",
+
+    // UI Elements
+    border: "#E2E8F0",
+    inputBackground: "#F1F5F9",
+};
 
 export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+    xxl: 48,
+};
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const Typography = {
+    h1: { fontSize: 32, fontWeight: "700" as const, color: Colors.text },
+    h2: { fontSize: 24, fontWeight: "600" as const, color: Colors.text },
+    h3: { fontSize: 18, fontWeight: "600" as const, color: Colors.text },
+    body: { fontSize: 16, fontWeight: "400" as const, color: Colors.text },
+    bodyBold: { fontSize: 16, fontWeight: "600" as const, color: Colors.text },
+    caption: {
+        fontSize: 13,
+        fontWeight: "400" as const,
+        color: Colors.textMuted,
+    },
+};
+
+export const Shadows = {
+    sm: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 2,
+    },
+    md: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 4,
+    },
+};
