@@ -1,5 +1,3 @@
-
-```markdown
 # SafeDrop
 
 SafeDrop is a full-stack IoT solution that bridges the gap between e-commerce deliveries and secure home storage. It features a physical parcel locker powered by an ESP32 microcontroller, integrated with a dual-role mobile application (Customer and Rider) for secure, contactless, and authenticated drop-offs and retrievals.
@@ -147,6 +145,25 @@ JOIN public.profiles c ON p.customer_id = c.id
 WHERE p.status IN ('pool_open', 'assigned', 'in_transit', 'delivered');
 ```
 
+### Pre-Demo Clean up
+Quickly remove all authenticated customer, rider, lockers:
+
+---sql
+DO $$
+BEGIN
+  -- 1. Unassign the locker so it's ready for the new user
+  UPDATE public.lockers SET customer_id = NULL WHERE device_id = 'ESP32-001';
+
+  -- 2. Delete all parcels and unlock commands
+  DELETE FROM public.parcels;
+  DELETE FROM public.unlock_commands;
+
+  -- 3. Delete all auth users (cascades to profiles and subscriptions)
+  DELETE FROM auth.users;
+
+  RAISE NOTICE 'Demo environment is clean. Locker is ready to be claimed.';
+END $$;
+
 ---
 
 ## 5. Troubleshooting
@@ -155,4 +172,3 @@ WHERE p.status IN ('pool_open', 'assigned', 'in_transit', 'delivered');
 - **Servo Not Moving:** Check the ESP32 Thonny REPL. If you see `DEVICE_UNKNOWN`, the `DEVICE_ID` in the firmware does not match the `lockers` table. If you see SSL errors, ensure you are using the correct Supabase URL.
 - **Push Notifications (Android):** As of Expo SDK 53, Android push notifications do not work in the Expo Go app. You must use a physical iOS device or create a Development Build.
 - **RLS Policy Violations:** If the app says "new row violates row-level security policy" (especially during photo upload), ensure the `delivery-photos` bucket has the correct policies for `INSERT` and `SELECT` for authenticated users.
-```
