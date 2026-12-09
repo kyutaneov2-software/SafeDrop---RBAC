@@ -148,7 +148,7 @@ WHERE p.status IN ('pool_open', 'assigned', 'in_transit', 'delivered');
 ### Pre-Demo Clean up
 Quickly remove all authenticated customer, rider, lockers:
 
----sql
+```sql
 DO $$
 BEGIN
   -- 1. Unassign the locker so it's ready for the new user
@@ -163,8 +163,8 @@ BEGIN
 
   RAISE NOTICE 'Demo environment is clean. Locker is ready to be claimed.';
 END $$;
+```
 
----
 
 ## 5. Troubleshooting
 
@@ -172,3 +172,4 @@ END $$;
 - **Servo Not Moving:** Check the ESP32 Thonny REPL. If you see `DEVICE_UNKNOWN`, the `DEVICE_ID` in the firmware does not match the `lockers` table. If you see SSL errors, ensure you are using the correct Supabase URL.
 - **Push Notifications (Android):** As of Expo SDK 53, Android push notifications do not work in the Expo Go app. You must use a physical iOS device or create a Development Build.
 - **RLS Policy Violations:** If the app says "new row violates row-level security policy" (especially during photo upload), ensure the `delivery-photos` bucket has the correct policies for `INSERT` and `SELECT` for authenticated users.
+
