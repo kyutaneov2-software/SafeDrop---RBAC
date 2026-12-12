@@ -162,7 +162,26 @@ JOIN public.profiles c ON p.customer_id = c.id
 WHERE p.status IN ('pool_open', 'assigned', 'in_transit', 'delivered');
 ```
 
----
+### Pre-Demo Clean up
+Quickly remove all authenticated customer, rider, lockers:
+
+```sql
+DO $$
+BEGIN
+  -- 1. Unassign the locker so it's ready for the new user
+  UPDATE public.lockers SET customer_id = NULL WHERE device_id = 'ESP32-001';
+
+  -- 2. Delete all parcels and unlock commands
+  DELETE FROM public.parcels;
+  DELETE FROM public.unlock_commands;
+
+  -- 3. Delete all auth users (cascades to profiles and subscriptions)
+  DELETE FROM auth.users;
+
+  RAISE NOTICE 'Demo environment is clean. Locker is ready to be claimed.';
+END $$;
+```
+
 
 ## 5. Troubleshooting
 
