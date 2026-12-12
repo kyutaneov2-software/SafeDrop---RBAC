@@ -1,4 +1,3 @@
-
 # SafeDrop
 
 SafeDrop is a full-stack IoT solution that bridges the gap between e-commerce deliveries and secure home storage. It features a physical parcel locker powered by an ESP32 microcontroller, integrated with a dual-role mobile application (Customer and Rider) for secure, contactless, and authenticated drop-offs and retrievals.

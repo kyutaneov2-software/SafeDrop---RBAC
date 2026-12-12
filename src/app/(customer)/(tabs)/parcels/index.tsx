@@ -1,8 +1,12 @@
 /**
- * src/app/(customer)/(tabs)/parcels/index.tsx
+ * FILE: src/app/(customer)/(tabs)/parcels/index.tsx
  *
+ * DESCRIPTION:
  * Displays a scrollable list of all parcels belonging to the Customer.
- * Uses color-coded status badges for quick visual parsing.
+ *
+ * RESPONSIBILITIES:
+ * Shows the parcel description, creation date, and a color-coded
+ * status badge. Tapping a parcel navigates to its detailed view.
  */
 import { useCallback, useState } from "react";
 import {
@@ -20,6 +24,10 @@ import { listCustomerParcels, CustomerParcel } from "@/lib/parcels";
 import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// ---------------------------------------------------------
+// SECTION 1: Constants (Status Mappings)
+// ---------------------------------------------------------
+// Maps database enums to human-readable labels
 const STATUS_LABEL: Record<CustomerParcel["status"], string> = {
     pool_open: "Awaiting Rider",
     assigned: "Rider Assigned",
@@ -29,19 +37,23 @@ const STATUS_LABEL: Record<CustomerParcel["status"], string> = {
     cancelled: "Cancelled",
 };
 
+// Maps statuses to specific UI colors
 const STATUS_COLOR: Record<
     CustomerParcel["status"],
     { bg: string; text: string }
 > = {
-    pool_open: { bg: "#FEF3C7", text: "#92400E" }, // Warning/Amber
-    assigned: { bg: "#DBEAFE", text: "#1E40AF" }, // Info/Blue
-    in_transit: { bg: "#E0E7FF", text: "#3730A3" }, // Indigo
-    delivered: { bg: "#D1FAE5", text: "#065F46" }, // Success/Green
-    retrieved: { bg: "#F3F4F6", text: "#374151" }, // Neutral/Gray
-    cancelled: { bg: "#FEE2E2", text: "#991B1B" }, // Danger/Red
+    pool_open: { bg: "#FEF3C7", text: "#92400E" },
+    assigned: { bg: "#DBEAFE", text: "#1E40AF" },
+    in_transit: { bg: "#E0E7FF", text: "#3730A3" },
+    delivered: { bg: "#D1FAE5", text: "#065F46" },
+    retrieved: { bg: "#F3F4F6", text: "#374151" },
+    cancelled: { bg: "#FEE2E2", text: "#991B1B" },
 };
 
 export default function ParcelsList() {
+    // ---------------------------------------------------------
+    // SECTION 2: State & Data Fetching
+    // ---------------------------------------------------------
     const router = useRouter();
     const [items, setItems] = useState<CustomerParcel[]>([]);
     const [loading, setLoading] = useState(true);
@@ -64,13 +76,20 @@ export default function ParcelsList() {
         }, [load]),
     );
 
-    if (loading)
+    // ---------------------------------------------------------
+    // SECTION 3: Render Loading State
+    // ---------------------------------------------------------
+    if (loading) {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
+    }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Render List UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <FlatList
@@ -87,6 +106,7 @@ export default function ParcelsList() {
                         tintColor={Colors.primary}
                     />
                 }
+                // Empty state when the user has no parcels
                 ListEmptyComponent={
                     <View style={styles.empty}>
                         <Box size={64} color={Colors.border} />
@@ -159,6 +179,9 @@ export default function ParcelsList() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 5: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {

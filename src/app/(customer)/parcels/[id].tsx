@@ -1,9 +1,14 @@
 /**
- * src/app/(customer)/parcels/[id].tsx
+ * FILE: src/app/(customer)/parcels/[id].tsx
  *
+ * DESCRIPTION:
  * The detailed view of a specific parcel.
- * Shows the delivery photo (if delivered), metadata, and allows the
- * customer to open the locker and confirm retrieval.
+ *
+ * RESPONSIBILITIES:
+ * 1. Display the photo uploaded by the Rider (using a secure signed URL).
+ * 2. Show the parcel's metadata (status, date).
+ * 3. If the parcel is delivered, provide buttons to open the locker
+ *    and mark the parcel as retrieved.
  */
 import { useCallback, useState } from "react";
 import {
@@ -30,22 +35,33 @@ import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ParcelDetail() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
+
     const [parcel, setParcel] = useState<CustomerParcel | null>(null);
     const [photoUrl, setPhotoUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [unlocking, setUnlocking] = useState(false);
     const [retrieving, setRetrieving] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Data Fetching
+    // ---------------------------------------------------------
     useFocusEffect(
         useCallback(() => {
             (async () => {
                 try {
+                    // Fetch the parcel details
                     const p = await getCustomerParcel(id);
                     setParcel(p);
-                    if (p.photo_url)
+
+                    // If a photo exists, generate a temporary signed URL to view it
+                    if (p.photo_url) {
                         setPhotoUrl(await signedPhotoUrl(p.photo_url));
+                    }
                 } catch (e: any) {
                     Alert.alert("Error", e?.message ?? "Could not load parcel");
                 } finally {
@@ -55,15 +71,24 @@ export default function ParcelDetail() {
         }, [id]),
     );
 
+    // ---------------------------------------------------------
+    // SECTION 3: Actions (Unlock and Retrieve)
+    // ---------------------------------------------------------
     async function handleUnlock() {
         if (!parcel || unlocking) return;
         setUnlocking(true);
+
         try {
+            // Calls the secure RPC to trigger the ESP32
             await requestUnlock(parcel.id);
             Alert.alert("Unlocking", "The locker door will open shortly.");
+
+            // Keep the button in a loading state for 6 seconds
+            // to mimic the time it takes for the servo to actuate.
             setTimeout(() => setUnlocking(false), 6000);
         } catch (e: any) {
             setUnlocking(false);
+            // Handle expired AAL2 session
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
                 router.replace("/(auth)/mfa-challenge");
                 return;
@@ -75,6 +100,7 @@ export default function ParcelDetail() {
     async function handleRetrieve() {
         if (!parcel) return;
         setRetrieving(true);
+
         try {
             await confirmRetrieve(parcel.id);
             Alert.alert("Success", "Parcel marked as retrieved.", [
@@ -87,6 +113,9 @@ export default function ParcelDetail() {
         }
     }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Render Loading State
+    // ---------------------------------------------------------
     if (loading || !parcel) {
         return (
             <View style={styles.center}>
@@ -95,12 +124,16 @@ export default function ParcelDetail() {
         );
     }
 
+    // Only show retrieval actions if the parcel is currently in the locker
     const canOpenLocker = parcel.status === "delivered";
 
+    // ---------------------------------------------------------
+    // SECTION 5: Render Main UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <ScrollView contentContainerStyle={styles.container}>
-                {/* Hero Section */}
+                {/* Header Section */}
                 <View style={styles.header}>
                     <Text style={styles.title}>
                         {parcel.description ?? "Untitled Parcel"}
@@ -113,7 +146,7 @@ export default function ParcelDetail() {
                     </View>
                 </View>
 
-                {/* Delivery Photo */}
+                {/* Delivery Photo Section */}
                 {parcel.photo_url && (
                     <View style={styles.photoSection}>
                         <View style={styles.sectionHeader}>
@@ -160,7 +193,7 @@ export default function ParcelDetail() {
                     </View>
                 </View>
 
-                {/* Actions */}
+                {/* Action Buttons */}
                 {canOpenLocker && (
                     <View style={styles.actions}>
                         <Text style={styles.sectionTitle}>Retrieve Parcel</Text>
@@ -191,6 +224,9 @@ export default function ParcelDetail() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 6: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {

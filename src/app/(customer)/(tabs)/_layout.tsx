@@ -1,8 +1,12 @@
 /**
- * src/app/(customer)/(tabs)/_layout.tsx
+ * FILE: src/app/(customer)/(tabs)/_layout.tsx
  *
- * The navigation layout for the Customer role.
- * Uses a clean bottom tab bar with SVG icons and a custom header.
+ * DESCRIPTION:
+ * The bottom tab navigation for the Customer role.
+ *
+ * RESPONSIBILITIES:
+ * Provides navigation between Home, Parcels, and Billing.
+ * Also includes a global "Sign Out" button in the top right header.
  */
 import { Tabs } from "expo-router";
 import { Pressable } from "react-native";
@@ -18,6 +22,7 @@ export default function CustomerTabsLayout() {
                 headerStyle: { backgroundColor: Colors.surface },
                 headerTitleStyle: { fontWeight: "700", color: Colors.text },
                 headerShadowVisible: false,
+                // Global Sign Out button in the header
                 headerRight: () => (
                     <Pressable
                         onPress={() => supabase.auth.signOut()}
@@ -30,6 +35,7 @@ export default function CustomerTabsLayout() {
                         <LogOut size={20} color={Colors.danger} />
                     </Pressable>
                 ),
+                // Tab bar styling
                 tabBarStyle: {
                     backgroundColor: Colors.surface,
                     borderTopColor: Colors.border,
@@ -42,6 +48,7 @@ export default function CustomerTabsLayout() {
                 tabBarLabelStyle: { fontSize: 12, fontWeight: "500" },
             }}
         >
+            {/* Tab 1: Home Dashboard */}
             <Tabs.Screen
                 name="home"
                 options={{
@@ -49,6 +56,8 @@ export default function CustomerTabsLayout() {
                     tabBarIcon: ({ color }) => <Home size={24} color={color} />,
                 }}
             />
+
+            {/* Tab 2: Parcel List */}
             <Tabs.Screen
                 name="parcels/index"
                 options={{
@@ -58,6 +67,8 @@ export default function CustomerTabsLayout() {
                     ),
                 }}
             />
+
+            {/* Tab 3: Stripe Billing */}
             <Tabs.Screen
                 name="subscription"
                 options={{

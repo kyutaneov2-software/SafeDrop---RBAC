@@ -1,9 +1,13 @@
 /**
- * src/app/(customer)/(tabs)/home.tsx
+ * FILE: src/app/(customer)/(tabs)/home.tsx
  *
+ * DESCRIPTION:
  * The main dashboard for the Customer.
- * Displays locker status, allows creation of new delivery slots,
- * and shows a summary of incoming parcels.
+ *
+ * RESPONSIBILITIES:
+ * 1. Display the physical locker status (Online/Offline).
+ * 2. Provide a form to create a new delivery slot (Public or Private).
+ * 3. Show a summary of incoming and ready-to-retrieve parcels.
  */
 import { useCallback, useState } from "react";
 import {
@@ -36,17 +40,23 @@ import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CustomerHome() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const [locker, setLocker] =
         useState<Awaited<ReturnType<typeof getLockerStatus>>>(null);
     const [parcels, setParcels] = useState<CustomerParcel[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
-    // Form state
+    // Form state for creating a new parcel
     const [description, setDescription] = useState("");
     const [makePublic, setMakePublic] = useState(true);
     const [submitting, setSubmitting] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Data Fetching
+    // ---------------------------------------------------------
     const load = useCallback(async () => {
         try {
             const [l, p] = await Promise.all([
@@ -63,6 +73,7 @@ export default function CustomerHome() {
         }
     }, []);
 
+    // Refetch every time the user navigates to this tab
     useFocusEffect(
         useCallback(() => {
             load();
@@ -74,6 +85,9 @@ export default function CustomerHome() {
         load();
     }, [load]);
 
+    // ---------------------------------------------------------
+    // SECTION 3: Form Submission
+    // ---------------------------------------------------------
     async function handleExpect() {
         if (!description.trim()) {
             Alert.alert(
@@ -83,18 +97,22 @@ export default function CustomerHome() {
             return;
         }
         setSubmitting(true);
+
         try {
+            // Calls the Postgres RPC to create the parcel record
             const created = await createExpectedParcel({
                 description: description.trim(),
                 expectedDate: null,
                 makePublic,
             });
+
             Alert.alert(
                 makePublic ? "Added to Pool" : "Private Code Generated",
                 makePublic
                     ? "Any available rider can now claim this parcel."
                     : `Share this code with your rider:\n\n${created.delivery_code}`,
             );
+
             setDescription("");
             load();
         } catch (e: any) {
@@ -104,6 +122,9 @@ export default function CustomerHome() {
         }
     }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Render Loading State
+    // ---------------------------------------------------------
     if (loading) {
         return (
             <View style={styles.center}>
@@ -112,11 +133,15 @@ export default function CustomerHome() {
         );
     }
 
+    // Filter parcels for the UI summaries
     const incoming = parcels.filter((p) =>
         ["pool_open", "assigned", "in_transit"].includes(p.status),
     );
     const readyToRetrieve = parcels.filter((p) => p.status === "delivered");
 
+    // ---------------------------------------------------------
+    // SECTION 5: Render Main UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <ScrollView
@@ -169,6 +194,7 @@ export default function CustomerHome() {
                         {locker ? locker.device_id : "No locker assigned"}
                     </Text>
 
+                    {/* Offline Warning Banner */}
                     {locker && !locker.is_online && (
                         <View style={styles.warningBanner}>
                             <Text style={styles.warningText}>
@@ -253,6 +279,9 @@ export default function CustomerHome() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 6: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {
