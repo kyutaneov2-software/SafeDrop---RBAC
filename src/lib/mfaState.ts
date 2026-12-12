@@ -1,12 +1,13 @@
 /**
- * src/lib/mfaState.ts
+ * FILE: src/lib/mfaState.ts
  *
- * Reads the user's MFA state. Never confuses "lookup failed" with
- * "not enrolled":
- *   - ok:true            -> state is reliable
- *   - reason "dead-session" -> saved session points at a user that no
- *                              longer exists (retrying is pointless)
- *   - reason "error"     -> temporary failure, safe to retry
+ * DESCRIPTION:
+ * A utility to safely determine the user's Multi-Factor Authentication state.
+ *
+ * RESPONSIBILITIES:
+ * 1. Fetch AAL levels and registered factors.
+ * 2. Distinguish between temporary network errors and dead sessions.
+ * 3. Prevent the app from incorrectly assuming a user is unenrolled.
  */
 import { supabase } from "@/lib/supabase";
 import type { AalLevel } from "@/types/safedrop";
@@ -20,6 +21,9 @@ export type MfaResult =
     | { ok: true; state: MfaState }
     | { ok: false; reason: "dead-session" | "error" };
 
+// ---------------------------------------------------------
+// SECTION 1: Error Helpers
+// ---------------------------------------------------------
 function isDeadSession(message?: string): boolean {
     if (!message) return false;
     const m = message.toLowerCase();
@@ -30,7 +34,11 @@ function isDeadSession(message?: string): boolean {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 2: Core Logic
+// ---------------------------------------------------------
 export async function getMfaState(): Promise<MfaResult> {
+    // Fetch AAL and factors concurrently
     const [aalRes, factorsRes] = await Promise.all([
         supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         supabase.auth.mfa.listFactors(),
@@ -45,6 +53,7 @@ export async function getMfaState(): Promise<MfaResult> {
         };
     }
 
+    // Check if the user has a verified TOTP factor
     const hasVerifiedTotp = (factorsRes.data?.all ?? []).some(
         (f) => f.factor_type === "totp" && f.status === "verified",
     );

@@ -1,7 +1,11 @@
 /**
- * src/lib/profile.ts
+ * FILE: src/lib/profile.ts
  *
- * Fetches a user's profile row.
+ * DESCRIPTION:
+ * Fetches the user's public profile data from the database.
+ *
+ * RESPONSIBILITIES:
+ * Safely query the 'profiles' table and return the role and display name.
  */
 import { supabase } from "@/lib/supabase";
 import type { Profile } from "@/types/safedrop";

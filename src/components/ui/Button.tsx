@@ -1,8 +1,14 @@
 /**
- * src/components/ui/Button.tsx
+ * FILE: src/components/ui/Button.tsx
  *
+ * DESCRIPTION:
  * A highly reusable, cross-platform button component.
- * Supports multiple variants (primary, outline, ghost) and loading states.
+ *
+ * RESPONSIBILITIES:
+ * 1. Provides multiple visual variants (primary, outline, ghost, danger).
+ * 2. Handles loading states (displays an ActivityIndicator).
+ * 3. Handles disabled states (prevents clicks, reduces opacity).
+ * 4. Supports optional left-side SVG icons.
  */
 import React from "react";
 import {
@@ -15,6 +21,7 @@ import {
 } from "react-native";
 import { Colors, Spacing, Typography } from "@/constants/theme";
 
+// --- Prop Definitions ---
 interface ButtonProps {
     title: string;
     onPress: () => void;
@@ -34,8 +41,14 @@ export function Button({
     style,
     icon,
 }: ButtonProps) {
+    // A button is disabled if either 'disabled' is true OR it is currently loading.
     const isDisabled = disabled || loading;
 
+    // ---------------------------------------------------------
+    // SECTION 1: Style Resolvers
+    // ---------------------------------------------------------
+
+    // Resolves the background and border styles based on the variant
     const getVariantStyle = (): ViewStyle => {
         if (variant === "outline")
             return {
@@ -45,15 +58,19 @@ export function Button({
             };
         if (variant === "ghost") return { backgroundColor: "transparent" };
         if (variant === "danger") return { backgroundColor: Colors.danger };
-        return { backgroundColor: Colors.primary };
+        return { backgroundColor: Colors.primary }; // Default 'primary'
     };
 
+    // Resolves the text color based on the variant (dark text for light backgrounds)
     const getTextStyle = (): TextStyle => {
         if (variant === "outline" || variant === "ghost")
             return { color: Colors.text };
-        return { color: Colors.surface };
+        return { color: Colors.surface }; // White text for solid backgrounds
     };
 
+    // ---------------------------------------------------------
+    // SECTION 2: Render Component
+    // ---------------------------------------------------------
     return (
         <Pressable
             onPress={onPress}
@@ -61,20 +78,26 @@ export function Button({
             style={({ pressed }) => [
                 styles.button,
                 getVariantStyle(),
+                // Apply disabled styling (opacity) if needed
                 isDisabled && styles.disabled,
+                // Add a subtle fade effect when the user presses the button
                 pressed && !isDisabled && { opacity: 0.8 },
                 style,
             ]}
         >
             {loading ? (
+                // Show a spinner if loading
                 <ActivityIndicator color={getTextStyle().color} />
             ) : (
                 <>
+                    {/* Render the icon if provided */}
                     {icon}
+                    {/* Render the button text */}
                     <Text
                         style={[
                             styles.text,
                             getTextStyle(),
+                            // Apply margin only if an icon exists next to the text
                             icon ? { marginLeft: Spacing.sm } : undefined,
                         ]}
                     >
@@ -86,6 +109,9 @@ export function Button({
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 3: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     button: {
         height: 52,

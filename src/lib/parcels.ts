@@ -1,7 +1,21 @@
-// src/lib/parcels.ts
+/**
+ * FILE: src/lib/parcels.ts
+ *
+ * DESCRIPTION:
+ * The core business logic and database interface for Parcel management.
+ *
+ * RESPONSIBILITIES:
+ * 1. Interact with Supabase Postgres via standard selects and RPCs.
+ * 2. Handle file uploads to Supabase Storage.
+ * 3. Standardize error handling for the UI layer.
+ */
 import { supabase } from "@/lib/supabase";
 import { File } from "expo-file-system";
 import { decode } from "base64-arraybuffer";
+
+// ---------------------------------------------------------
+// SECTION 1: Type Definitions & Error Handling
+// ---------------------------------------------------------
 
 export type PoolParcel = {
     id: string;
@@ -20,7 +34,27 @@ export type ClaimedParcel = {
     delivery_code: string | null;
     photo_url: string | null;
     delivered_at: string | null;
-    lockers?: { is_online: boolean } | null; 
+    lockers?: { is_online: boolean } | null;
+};
+
+export type CustomerParcel = {
+    id: string;
+    locker_id: string;
+    status:
+        | "pool_open"
+        | "assigned"
+        | "in_transit"
+        | "delivered"
+        | "retrieved"
+        | "cancelled";
+    description: string | null;
+    expected_date: string | null;
+    delivery_code: string | null;
+    delivery_code_is_public: boolean;
+    photo_url: string | null;
+    delivered_at: string | null;
+    retrieved_at: string | null;
+    created_at: string;
 };
 
 export class RpcError extends Error {
@@ -32,9 +66,9 @@ export class RpcError extends Error {
     }
 }
 
+// Standardizes database errors into predictable codes for the UI to catch
 function raiseFromError(e: any): never {
     const msg: string = e?.message ?? "Unknown error";
-    // RPCs raise `AAL2_REQUIRED` as the message body
     if (msg.includes("AAL2_REQUIRED")) throw new RpcError("AAL2_REQUIRED", msg);
     if (msg.includes("PARCEL_NOT_AVAILABLE"))
         throw new RpcError("PARCEL_NOT_AVAILABLE", msg);
@@ -46,6 +80,10 @@ function raiseFromError(e: any): never {
         throw new RpcError("PHOTO_REQUIRED", msg);
     throw new RpcError("UNKNOWN", msg);
 }
+
+// ---------------------------------------------------------
+// SECTION 2: Rider Queries & Actions
+// ---------------------------------------------------------
 
 export async function listPool(): Promise<PoolParcel[]> {
     const { data, error } = await supabase.rpc("list_available_parcels");
@@ -73,6 +111,18 @@ export async function listAssigned(): Promise<ClaimedParcel[]> {
     return (data ?? []) as ClaimedParcel[];
 }
 
+export async function claimParcelByCode(code: string): Promise<ClaimedParcel> {
+    const { data, error } = await supabase.rpc("claim_parcel_by_code", {
+        p_code: code,
+    });
+    if (error) raiseFromError(error);
+    return data as ClaimedParcel;
+}
+
+// ---------------------------------------------------------
+// SECTION 3: Shared Queries
+// ---------------------------------------------------------
+
 export async function getParcel(parcelId: string): Promise<ClaimedParcel> {
     const { data, error } = await supabase
         .from("parcels")
@@ -89,12 +139,21 @@ export async function getParcel(parcelId: string): Promise<ClaimedParcel> {
     return data as unknown as ClaimedParcel;
 }
 
+// ---------------------------------------------------------
+// SECTION 4: Hardware & IoT Interaction
+// ---------------------------------------------------------
+
 export async function requestUnlock(parcelId: string): Promise<void> {
+    // Inserts a row into unlock_commands which the ESP32 polls for
     const { error } = await supabase.rpc("request_unlock", {
         p_parcel_id: parcelId,
     });
     if (error) raiseFromError(error);
 }
+
+// ---------------------------------------------------------
+// SECTION 5: Delivery Confirmation
+// ---------------------------------------------------------
 
 export async function uploadPhotoAndConfirmDrop(
     parcelId: string,
@@ -104,21 +163,21 @@ export async function uploadPhotoAndConfirmDrop(
     const path = `${riderId}/${parcelId}.jpg`;
 
     try {
-        // 1. Read the image using the new File API
+        // 1. Read local image as base64
         const file = new File(photoUri);
         const base64 = await file.base64();
 
-        // 2. Decode the Base64 string into an ArrayBuffer
+        // 2. Convert base64 to ArrayBuffer (Supabase Storage requirement)
         const arrayBuffer = decode(base64);
 
-        // 3. Upload the ArrayBuffer to Supabase
+        // 3. Upload to the private bucket
         const { error: upErr } = await supabase.storage
             .from("delivery-photos")
             .upload(path, arrayBuffer, { contentType: "image/jpeg" });
 
         if (upErr) throw upErr;
 
-        // 4. Confirm the drop
+        // 4. Mark parcel as delivered and save the path
         const { error: rpcErr } = await supabase.rpc("confirm_drop", {
             p_parcel_id: parcelId,
             p_photo_url: path,
@@ -126,30 +185,13 @@ export async function uploadPhotoAndConfirmDrop(
 
         if (rpcErr) raiseFromError(rpcErr);
     } catch (e: any) {
-        // Pass the error up to the UI
         raiseFromError(e);
     }
 }
 
-export type CustomerParcel = {
-    id: string;
-    locker_id: string;
-    status:
-        | "pool_open"
-        | "assigned"
-        | "in_transit"
-        | "delivered"
-        | "retrieved"
-        | "cancelled";
-    description: string | null;
-    expected_date: string | null;
-    delivery_code: string | null;
-    delivery_code_is_public: boolean;
-    photo_url: string | null;
-    delivered_at: string | null;
-    retrieved_at: string | null;
-    created_at: string;
-};
+// ---------------------------------------------------------
+// SECTION 6: Customer Queries & Actions
+// ---------------------------------------------------------
 
 export async function createExpectedParcel(input: {
     description: string;
@@ -188,20 +230,16 @@ export async function getCustomerParcel(id: string): Promise<CustomerParcel> {
     return data as CustomerParcel;
 }
 
-export async function claimParcelByCode(code: string): Promise<ClaimedParcel> {
-    const { data, error } = await supabase.rpc("claim_parcel_by_code", {
-        p_code: code,
-    });
-    if (error) raiseFromError(error);
-    return data as ClaimedParcel;
-}
-
 export async function confirmRetrieve(id: string): Promise<void> {
     const { error } = await supabase.rpc("confirm_retrieve", {
         p_parcel_id: id,
     });
     if (error) raiseFromError(error);
 }
+
+// ---------------------------------------------------------
+// SECTION 7: Utilities
+// ---------------------------------------------------------
 
 export async function getLockerStatus(): Promise<{
     id: string;
@@ -213,19 +251,22 @@ export async function getLockerStatus(): Promise<{
         data: { user },
     } = await supabase.auth.getUser();
     if (!user) return null;
+
     const { data, error } = await supabase
         .from("lockers")
         .select("id, device_id, is_online, last_heartbeat")
         .eq("customer_id", user.id)
         .maybeSingle();
+
     if (error) raiseFromError(error);
     return data;
 }
 
 export async function signedPhotoUrl(path: string): Promise<string | null> {
+    // Generates a secure, temporary URL to view a private image
     const { data, error } = await supabase.storage
         .from("delivery-photos")
-        .createSignedUrl(path, 60 * 5);
+        .createSignedUrl(path, 60 * 5); // Valid for 5 minutes
 
     if (error) {
         console.error("Signed URL failed:", error.message);

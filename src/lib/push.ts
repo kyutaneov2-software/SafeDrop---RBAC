@@ -1,24 +1,41 @@
-// src/lib/push.ts
+/**
+ * FILE: src/lib/push.ts
+ *
+ * DESCRIPTION:
+ * Handles the registration of Expo Push Notifications.
+ *
+ * RESPONSIBILITIES:
+ * 1. Request user permissions for notifications.
+ * 2. Configure the Android notification channel.
+ * 3. Generate the unique push token and save it to the user's profile.
+ */
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { supabase } from "@/lib/supabase";
 
-// Tells the app how to handle a notification if it arrives while the app is open
+// ---------------------------------------------------------
+// SECTION 1: Notification Handler
+// ---------------------------------------------------------
+// Tells the app how to handle a notification if it arrives while app is open
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowAlert: true, // Keep for older devices
-        shouldShowBanner: true, // New API requirement
-        shouldShowList: true, // New API requirement
+        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
         shouldPlaySound: true,
         shouldSetBadge: false,
     }),
 });
 
+// ---------------------------------------------------------
+// SECTION 2: Registration Logic
+// ---------------------------------------------------------
 export async function registerForPushNotificationsAsync(userId: string) {
     let token;
 
+    // Android requires a specific channel setup
     if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
             name: "default",
@@ -28,14 +45,18 @@ export async function registerForPushNotificationsAsync(userId: string) {
         });
     }
 
+    // Push notifications only work on physical devices
     if (Device.isDevice) {
         const { status: existingStatus } =
             await Notifications.getPermissionsAsync();
         let finalStatus = existingStatus;
+
+        // Request permission if not already granted
         if (existingStatus !== "granted") {
             const { status } = await Notifications.requestPermissionsAsync();
             finalStatus = status;
         }
+
         if (finalStatus !== "granted") {
             console.log("Failed to get push token for push notification!");
             return;
@@ -48,7 +69,7 @@ export async function registerForPushNotificationsAsync(userId: string) {
             })
         ).data;
 
-        // Save it to the user's profile in Supabase
+        // Save it to the user's profile in Supabase so Postgres can trigger pushes
         await supabase
             .from("profiles")
             .update({ expo_push_token: token })
