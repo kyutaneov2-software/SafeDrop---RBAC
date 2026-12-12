@@ -1,8 +1,11 @@
 
-```markdown
 # SafeDrop
 
 SafeDrop is a full-stack IoT solution that bridges the gap between e-commerce deliveries and secure home storage. It features a physical parcel locker powered by an ESP32 microcontroller, integrated with a dual-role mobile application (Customer and Rider) for secure, contactless, and authenticated drop-offs and retrievals.
+
+<!-- ========================================== -->
+<!-- SECTION 1: PROJECT ARCHITECTURE            -->
+<!-- ========================================== -->
 
 ## Tech Stack
 - **Mobile App:** React Native (Expo), TypeScript, Expo Router
@@ -19,6 +22,10 @@ SafeDrop is a full-stack IoT solution that bridges the gap between e-commerce de
 - **Proof of Delivery:** Riders must upload a photo of the parcel inside the locker before confirming.
 - **Push Notifications:** Automated Expo push notifications notify customers instantly upon delivery.
 - **Stripe Subscription:** Customers require an active Stripe subscription to create delivery slots.
+
+<!-- ========================================== -->
+<!-- SECTION 2: ENVIRONMENT AND INSTALLATION    -->
+<!-- ========================================== -->
 
 ---
 
@@ -38,6 +45,10 @@ EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your-stripe-key
 npm install
 npx expo start -c
 ```
+
+<!-- ========================================== -->
+<!-- SECTION 3: BACKEND AND HARDWARE SETUP      -->
+<!-- ========================================== -->
 
 ---
 
@@ -72,6 +83,10 @@ Deploy the following functions using the Supabase CLI or Dashboard:
 1. Open `main.py` in Thonny.
 2. Update the `WIFI_SSID`, `WIFI_PASS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `DEVICE_ID` constants.
 3. Flash to the ESP32. The device will automatically poll for unlock commands and send heartbeats every 5 seconds.
+
+<!-- ========================================== -->
+<!-- SECTION 4: MAINTENANCE AND TROUBLESHOOTING -->
+<!-- ========================================== -->
 
 ---
 
@@ -155,4 +170,3 @@ WHERE p.status IN ('pool_open', 'assigned', 'in_transit', 'delivered');
 - **Servo Not Moving:** Check the ESP32 Thonny REPL. If you see `DEVICE_UNKNOWN`, the `DEVICE_ID` in the firmware does not match the `lockers` table. If you see SSL errors, ensure you are using the correct Supabase URL.
 - **Push Notifications (Android):** As of Expo SDK 53, Android push notifications do not work in the Expo Go app. You must use a physical iOS device or create a Development Build.
 - **RLS Policy Violations:** If the app says "new row violates row-level security policy" (especially during photo upload), ensure the `delivery-photos` bucket has the correct policies for `INSERT` and `SELECT` for authenticated users.
-```

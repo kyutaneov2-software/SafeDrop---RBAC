@@ -1,9 +1,18 @@
 /**
- * src/app/(auth)/mfa-challenge.tsx
+ * FILE: src/app/(auth)/mfa-challenge.tsx
  *
- * Sign-in TOTP check for users who already have a verified factor.
- * Does NOT enroll anything. If the factor lookup fails, it shows a retry
- * button instead of guessing "not enrolled".
+ * DESCRIPTION:
+ * The TOTP verification screen for returning users.
+ *
+ * RESPONSIBILITIES:
+ * 1. Fetches the user's verified MFA factor.
+ * 2. Prompts for the 6-digit code.
+ * 3. Validates the code to elevate the session to AAL2.
+ *
+ * KEY IMPLEMENTATIONS:
+ * - Error Handling: If the factor lookup fails (e.g., network error),
+ *   it shows a "Try Again" button rather than assuming the user isn't enrolled.
+ * - useRef guard: Prevents overlapping network requests when the screen mounts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -25,14 +34,22 @@ import { Colors, Spacing, Typography } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function MfaChallengeScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const router = useRouter();
     const [factorId, setFactorId] = useState<string | null>(null);
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(true);
     const [failed, setFailed] = useState(false);
     const [verifying, setVerifying] = useState(false);
+
+    // Guard against overlapping fetches
     const loading = useRef(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Factor Fetching Logic
+    // ---------------------------------------------------------
     const loadFactor = useCallback(async () => {
         if (loading.current) return;
         loading.current = true;
@@ -49,11 +66,13 @@ export default function MfaChallengeScreen() {
 
             if (!verified) {
                 // Lookup succeeded and there really is no verified factor.
+                // Redirect to enrollment.
                 router.replace("/(auth)/mfa-enroll");
                 return;
             }
             setFactorId(verified.id);
         } catch (e: any) {
+            // Distinguish between "no factor" and "network error"
             console.warn("mfa-challenge: factor lookup failed", e?.message);
             setFailed(true);
         } finally {
@@ -66,22 +85,30 @@ export default function MfaChallengeScreen() {
         loadFactor();
     }, [loadFactor]);
 
+    // ---------------------------------------------------------
+    // SECTION 3: Verification Logic
+    // ---------------------------------------------------------
     async function handleVerify() {
         if (!factorId || code.length !== 6) return;
         setVerifying(true);
+
         const { error } = await supabase.auth.mfa.challengeAndVerify({
             factorId,
             code,
         });
+
         setVerifying(false);
         if (error) {
             Alert.alert("Invalid code", "Check the code and try again.");
             setCode("");
         }
-        // On success the auth listener refreshes aal -> aal2 and the
+        // On success, the auth listener refreshes aal -> aal2 and the
         // root layout redirects to the right home screen.
     }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Render UI (Loading and Error States)
+    // ---------------------------------------------------------
     if (busy) {
         return (
             <View style={styles.center}>
@@ -106,6 +133,9 @@ export default function MfaChallengeScreen() {
         );
     }
 
+    // ---------------------------------------------------------
+    // SECTION 5: Render UI (Verification Form)
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea}>
             <KeyboardAvoidingView
@@ -154,6 +184,9 @@ export default function MfaChallengeScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 6: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     flex: { flex: 1 },

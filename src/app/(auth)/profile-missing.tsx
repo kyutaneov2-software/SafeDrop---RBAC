@@ -1,8 +1,13 @@
 /**
- * src/app/(auth)/profile-missing.tsx
+ * FILE: src/app/(auth)/profile-missing.tsx
  *
- * Fallback error screen shown if the user's auth account exists,
- * but their public.profiles record could not be found.
+ * DESCRIPTION:
+ * A fallback error screen.
+ *
+ * RESPONSIBILITIES:
+ * Shown when the user's auth account exists, but the `public.profiles`
+ * record could not be found (usually due to a database trigger failure
+ * during sign-up). Gives the user a way to sign out and try again.
  */
 import { View, Text, StyleSheet } from "react-native";
 import { AlertTriangle } from "lucide-react-native";
@@ -39,6 +44,9 @@ export default function ProfileMissingScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     container: {

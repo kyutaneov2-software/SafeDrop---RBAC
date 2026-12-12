@@ -1,8 +1,13 @@
 /**
- * src/app/(auth)/sign-up.tsx
+ * FILE: src/app/(auth)/sign-up.tsx
  *
- * Registration screen with role selection. Uses segmented cards
- * for the role choice to ensure a modern, tactile feel.
+ * DESCRIPTION:
+ * Registration screen for new users.
+ *
+ * RESPONSIBILITIES:
+ * Collects user details, allows role selection (Customer or Rider),
+ * and passes metadata to Supabase so the database trigger can create
+ * the corresponding profile row.
  */
 import { useState } from "react";
 import {
@@ -24,6 +29,9 @@ import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignUpScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const router = useRouter();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -31,10 +39,16 @@ export default function SignUpScreen() {
     const [role, setRole] = useState<"customer" | "rider">("customer");
     const [busy, setBusy] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Registration Logic
+    // ---------------------------------------------------------
     async function handleSignUp() {
         if (!email || !password) return;
         setBusy(true);
 
+        // We pass `role` and `display_name` in the `data` object.
+        // Supabase saves this to `raw_user_meta_data`, which a Postgres
+        // trigger reads to auto-create the public.profiles record.
         const { error } = await supabase.auth.signUp({
             email,
             password,
@@ -52,6 +66,7 @@ export default function SignUpScreen() {
             return;
         }
 
+        // Handle email confirmation logic
         const {
             data: { session },
         } = await supabase.auth.getSession();
@@ -62,8 +77,13 @@ export default function SignUpScreen() {
             );
             router.replace("/(auth)/sign-in");
         }
+        // If session exists (email confirmation disabled), the RootLayout
+        // will automatically handle the redirect to MFA enrollment.
     }
 
+    // ---------------------------------------------------------
+    // SECTION 3: Render UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea}>
             <KeyboardAvoidingView
@@ -103,6 +123,7 @@ export default function SignUpScreen() {
 
                         <Text style={styles.roleLabel}>I am a...</Text>
                         <View style={styles.roleContainer}>
+                            {/* Role Selection: Customer */}
                             <Pressable
                                 onPress={() => setRole("customer")}
                                 style={[
@@ -130,6 +151,7 @@ export default function SignUpScreen() {
                                 </Text>
                             </Pressable>
 
+                            {/* Role Selection: Rider */}
                             <Pressable
                                 onPress={() => setRole("rider")}
                                 style={[
@@ -179,6 +201,9 @@ export default function SignUpScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 4: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     container: { flex: 1 },

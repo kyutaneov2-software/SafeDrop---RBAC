@@ -1,8 +1,12 @@
 /**
- * src/app/(auth)/sign-in.tsx
+ * FILE: src/app/(auth)/sign-in.tsx
  *
- * The primary entry point for users. Features a clean, modern aesthetic
- * with the SafeDrop signature blue theme.
+ * DESCRIPTION:
+ * The primary entry point for users to authenticate (AAL1).
+ *
+ * RESPONSIBILITIES:
+ * Collects email and password, submits them to Supabase Auth, and
+ * relies on the global RootLayout to handle routing upon success.
  */
 import { useState } from "react";
 import {
@@ -23,23 +27,36 @@ import { Colors, Spacing, Typography } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignInScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Authentication Logic
+    // ---------------------------------------------------------
     async function handleSignIn() {
         if (!email || !password) return;
+
         setBusy(true);
         const { error } = await supabase.auth.signInWithPassword({
             email,
             password,
         });
         setBusy(false);
+
         if (error) {
             Alert.alert("Sign in failed", error.message);
         }
+        // On success, the Supabase SDK fires an auth state change event.
+        // The RootLayout listens for this and automatically redirects the user.
     }
 
+    // ---------------------------------------------------------
+    // SECTION 3: Render UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea}>
             <KeyboardAvoidingView
@@ -93,6 +110,9 @@ export default function SignInScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 4: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     container: { flex: 1 },

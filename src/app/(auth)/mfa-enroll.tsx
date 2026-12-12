@@ -1,10 +1,19 @@
 /**
- * src/app/(auth)/mfa-enroll.tsx
+ * FILE: src/app/(auth)/mfa-enroll.tsx
  *
- * First-time TOTP setup flow.
- * Includes a slight delay for session synchronization to prevent 403 errors,
- * and a ref guard so enrollment only runs once per mount (a re-run would
- * delete the factor the user just scanned).
+ * DESCRIPTION:
+ * First-time TOTP (Time-Based One-Time Password) setup flow.
+ *
+ * RESPONSIBILITIES:
+ * 1. Cleans up any abandoned enrollment attempts.
+ * 2. Generates a QR code for the user to scan.
+ * 3. Verifies the initial 6-digit code to finalize AAL2 enrollment.
+ *
+ * KEY IMPLEMENTATIONS:
+ * - useRef guard: Prevents React StrictMode from double-executing the
+ *   enrollment, which would delete the QR code right as the user sees it.
+ * - 500ms Delay: Prevents 403 Forbidden errors by allowing the Supabase
+ *   session token to fully synchronize before hitting the auth API.
  */
 import { useEffect, useRef, useState } from "react";
 import {
@@ -33,14 +42,23 @@ type EnrollData = {
 };
 
 export default function MfaEnrollScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const router = useRouter();
     const [enroll, setEnroll] = useState<EnrollData | null>(null);
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(true);
     const [verifying, setVerifying] = useState(false);
+
+    // Guard to prevent multiple enrollments on a single mount
     const started = useRef(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Enrollment Logic
+    // ---------------------------------------------------------
     useEffect(() => {
+        // StrictMode guard: Exit if this effect has already run
         if (started.current) return;
         started.current = true;
 
@@ -55,7 +73,7 @@ export default function MfaEnrollScreen() {
                     return;
                 }
 
-                // 2. Small delay to ensure the token is fully synced
+                // 2. Wait for the token to sync to prevent 403 Forbidden
                 await new Promise((resolve) => setTimeout(resolve, 500));
 
                 // 3. Check existing factors
@@ -81,7 +99,7 @@ export default function MfaEnrollScreen() {
                     return;
                 }
 
-                // Delete only unverified factors
+                // Delete abandoned/unverified factors
                 const unverified = (factors?.all ?? []).filter(
                     (f) =>
                         f.factor_type === "totp" && f.status === "unverified",
@@ -90,9 +108,10 @@ export default function MfaEnrollScreen() {
                     await supabase.auth.mfa.unenroll({ factorId: f.id });
                 }
 
-                // 4. Enroll
+                // 4. Enroll a new TOTP factor
                 const { data, error } = await supabase.auth.mfa.enroll({
                     factorType: "totp",
+                    // Use a unique name to prevent name-collision errors
                     friendlyName: `SafeDrop-${Date.now()}`,
                 });
 
@@ -128,21 +147,31 @@ export default function MfaEnrollScreen() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // ---------------------------------------------------------
+    // SECTION 3: Verification Logic
+    // ---------------------------------------------------------
     async function handleVerify() {
         if (!enroll || code.length !== 6) return;
         setVerifying(true);
+
         const { error } = await supabase.auth.mfa.challengeAndVerify({
             factorId: enroll.factorId,
             code,
         });
+
         setVerifying(false);
         if (error) {
             Alert.alert("Invalid code", "Check the code and try again.");
             setCode("");
             return;
         }
+        // On success, the root layout's auth listener will detect the AAL2
+        // elevation and route the user to their respective home screen.
     }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Render UI (Loading States)
+    // ---------------------------------------------------------
     if (busy) {
         return (
             <View style={styles.center}>
@@ -166,6 +195,9 @@ export default function MfaEnrollScreen() {
         );
     }
 
+    // ---------------------------------------------------------
+    // SECTION 5: Render UI (Enrollment Form)
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea}>
             <KeyboardAvoidingView
@@ -230,6 +262,9 @@ export default function MfaEnrollScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 6: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     container: { flexGrow: 1, padding: Spacing.lg, alignItems: "center" },
