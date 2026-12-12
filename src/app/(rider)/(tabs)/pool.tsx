@@ -1,9 +1,13 @@
 /**
- * src/app/(rider)/(tabs)/pool.tsx
+ * FILE: src/app/(rider)/(tabs)/pool.tsx
  *
+ * DESCRIPTION:
  * The Rider's dashboard for finding work.
- * Features a manual code entry section for private deliveries and a
- * scrollable list of public parcels.
+ *
+ * RESPONSIBILITIES:
+ * 1. Displays a list of public parcels available for claim.
+ * 2. Provides a manual input field for entering a private delivery code.
+ * 3. Handles the claiming logic and routes the rider to the Drop screen.
  */
 import { useCallback, useState } from "react";
 import {
@@ -33,15 +37,24 @@ import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PoolScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const router = useRouter();
     const [items, setItems] = useState<PoolParcel[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+
+    // Tracks which parcel ID is currently being claimed
     const [claimingId, setClaimingId] = useState<string | null>(null);
 
+    // State for the private code input
     const [privateCode, setPrivateCode] = useState("");
     const [claimingCode, setClaimingCode] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Data Fetching
+    // ---------------------------------------------------------
     const load = useCallback(async () => {
         try {
             setItems(await listPool());
@@ -53,19 +66,26 @@ export default function PoolScreen() {
         }
     }, []);
 
+    // Refetch every time the user navigates to this tab
     useFocusEffect(
         useCallback(() => {
             load();
         }, [load]),
     );
 
+    // ---------------------------------------------------------
+    // SECTION 3: Actions
+    // ---------------------------------------------------------
     async function handleClaim(p: PoolParcel) {
         setClaimingId(p.id);
         try {
+            // Bind the parcel to the current rider in the database
             await claimParcel(p.id);
+            // Navigate to the drop-off screen
             router.push(`/(rider)/drop/${p.id}`);
             load();
         } catch (e: any) {
+            // Handle expired MFA session
             if (e instanceof RpcError && e.code === "AAL2_REQUIRED") {
                 Alert.alert(
                     "2FA required",
@@ -78,6 +98,7 @@ export default function PoolScreen() {
                 "Claim failed",
                 e?.message ?? "Someone else may have claimed it.",
             );
+            // Refresh the pool in case another rider claimed it first
             load();
         } finally {
             setClaimingId(null);
@@ -90,6 +111,7 @@ export default function PoolScreen() {
 
         setClaimingCode(true);
         try {
+            // Uses a specific RPC to find a parcel by its delivery code
             const parcel = await claimParcelByCode(code);
             setPrivateCode("");
             router.push(`/(rider)/drop/${parcel.id}`);
@@ -116,13 +138,20 @@ export default function PoolScreen() {
         }
     }
 
-    if (loading)
+    // ---------------------------------------------------------
+    // SECTION 4: Render Loading State
+    // ---------------------------------------------------------
+    if (loading) {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
+    }
 
+    // ---------------------------------------------------------
+    // SECTION 5: FlatList Header (Private Code Entry)
+    // ---------------------------------------------------------
     const header = (
         <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -156,6 +185,9 @@ export default function PoolScreen() {
         </KeyboardAvoidingView>
     );
 
+    // ---------------------------------------------------------
+    // SECTION 6: Render Main UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <FlatList
@@ -219,6 +251,9 @@ export default function PoolScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 7: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {

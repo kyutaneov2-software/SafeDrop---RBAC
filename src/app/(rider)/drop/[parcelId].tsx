@@ -1,10 +1,14 @@
 /**
- * src/app/(rider)/drop/[parcelId].tsx
+ * FILE: src/app/(rider)/drop/[parcelId].tsx
  *
- * The core workflow for the Rider. Features a step-by-step layout:
- * 1. Unlock the locker.
- * 2. Take a delivery photo.
- * 3. Confirm the drop (with offline safety checks).
+ * DESCRIPTION:
+ * The core workflow for the Rider.
+ *
+ * RESPONSIBILITIES:
+ * Guides the rider through a 3-step process to complete a delivery:
+ * 1. Open the physical locker via the IoT hardware.
+ * 2. Take a photograph of the placed parcel.
+ * 3. Confirm the drop (which triggers the database update and push notification).
  */
 import { useCallback, useState } from "react";
 import {
@@ -32,22 +36,30 @@ import { Button } from "@/components/ui/Button";
 import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// Tracks the state of the hardware unlock request
 type UnlockState = "idle" | "sending" | "waiting";
 
 export default function DropScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State Management
+    // ---------------------------------------------------------
     const { parcelId } = useLocalSearchParams<{ parcelId: string }>();
     const router = useRouter();
+
     const [parcel, setParcel] = useState<ClaimedParcel | null>(null);
     const [loading, setLoading] = useState(true);
-
     const [unlockState, setUnlockState] = useState<UnlockState>("idle");
     const [photoUri, setPhotoUri] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
+    // ---------------------------------------------------------
+    // SECTION 2: Data Fetching
+    // ---------------------------------------------------------
     useFocusEffect(
         useCallback(() => {
             (async () => {
                 try {
+                    // Fetch parcel details (includes locker online status)
                     setParcel(await getParcel(parcelId));
                 } catch (e: any) {
                     Alert.alert(
@@ -62,12 +74,20 @@ export default function DropScreen() {
         }, [parcelId]),
     );
 
+    // ---------------------------------------------------------
+    // SECTION 3: Hardware Integration
+    // ---------------------------------------------------------
     async function handleUnlock() {
         if (!parcel || unlockState !== "idle") return;
         setUnlockState("sending");
+
         try {
+            // Send the command to the database. The ESP32 polls for this.
             await requestUnlock(parcel.id);
             setUnlockState("waiting");
+
+            // Keep the button in a loading state for 6 seconds
+            // to allow the physical servo to actuate.
             setTimeout(() => setUnlockState("idle"), 6000);
         } catch (e: any) {
             setUnlockState("idle");
@@ -79,17 +99,24 @@ export default function DropScreen() {
         }
     }
 
+    // ---------------------------------------------------------
+    // SECTION 4: Delivery Logic
+    // ---------------------------------------------------------
     async function handlePickPhoto() {
+        // Request camera permission
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
             Alert.alert("Camera permission required");
             return;
         }
+
+        // Launch native camera
         const result = await ImagePicker.launchCameraAsync({
             mediaTypes: ["images"],
             quality: 0.6,
             allowsEditing: false,
         });
+
         if (!result.canceled && result.assets[0]) {
             setPhotoUri(result.assets[0].uri);
         }
@@ -105,7 +132,9 @@ export default function DropScreen() {
 
         setSubmitting(true);
         try {
+            // Uploads image to Supabase Storage and updates parcel status
             await uploadPhotoAndConfirmDrop(parcel.id, user.id, photoUri);
+
             Alert.alert("Success", "Parcel delivered. Customer notified.", [
                 { text: "OK", onPress: () => router.back() },
             ]);
@@ -120,16 +149,25 @@ export default function DropScreen() {
         }
     }
 
-    if (loading)
+    // ---------------------------------------------------------
+    // SECTION 5: Render Loading State
+    // ---------------------------------------------------------
+    if (loading) {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
+    }
+
     if (!parcel) return null;
 
+    // Determine if the locker is currently offline based on the database status
     const isOffline = !parcel.lockers?.is_online;
 
+    // ---------------------------------------------------------
+    // SECTION 6: Render Main UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <ScrollView contentContainerStyle={styles.container}>
@@ -257,6 +295,9 @@ export default function DropScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 7: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {

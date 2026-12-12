@@ -1,8 +1,12 @@
 /**
- * src/app/(rider)/(tabs)/assigned.tsx
+ * FILE: src/app/(rider)/(tabs)/assigned.tsx
  *
- * Displays parcels the Rider has already claimed.
- * Tapping a card navigates to the drop-off workflow.
+ * DESCRIPTION:
+ * Displays the list of parcels the Rider has already claimed.
+ *
+ * RESPONSIBILITIES:
+ * Shows active deliveries. Tapping a card navigates the rider to the
+ * full-screen Drop workflow to complete the delivery.
  */
 import { useCallback, useState } from "react";
 import {
@@ -22,6 +26,9 @@ import { Colors, Spacing, Typography, Shadows } from "@/constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AssignedScreen() {
+    // ---------------------------------------------------------
+    // SECTION 1: State & Data Fetching
+    // ---------------------------------------------------------
     const router = useRouter();
     const [items, setItems] = useState<ClaimedParcel[]>([]);
     const [loading, setLoading] = useState(true);
@@ -44,13 +51,20 @@ export default function AssignedScreen() {
         }, [load]),
     );
 
-    if (loading)
+    // ---------------------------------------------------------
+    // SECTION 2: Render Loading State
+    // ---------------------------------------------------------
+    if (loading) {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
+    }
 
+    // ---------------------------------------------------------
+    // SECTION 3: Render Main UI
+    // ---------------------------------------------------------
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
             <FlatList
@@ -121,6 +135,9 @@ export default function AssignedScreen() {
     );
 }
 
+// ---------------------------------------------------------
+// SECTION 4: Styles
+// ---------------------------------------------------------
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: Colors.background },
     center: {

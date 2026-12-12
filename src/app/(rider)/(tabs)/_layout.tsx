@@ -1,8 +1,13 @@
 /**
- * src/app/(rider)/(tabs)/_layout.tsx
+ * FILE: src/app/(rider)/(tabs)/_layout.tsx
  *
+ * DESCRIPTION:
  * The bottom tab navigation for the Rider role.
- * Contains the Pool and Assigned screens.
+ *
+ * RESPONSIBILITIES:
+ * Provides navigation between the "Pool" (available parcels) and
+ * "Assigned" (claimed parcels) screens. Includes a global Sign Out button
+ * in the top right header.
  */
 import { Tabs } from "expo-router";
 import { Pressable } from "react-native";
@@ -18,6 +23,7 @@ export default function RiderTabsLayout() {
                 headerStyle: { backgroundColor: Colors.surface },
                 headerTitleStyle: { fontWeight: "700", color: Colors.text },
                 headerShadowVisible: false,
+                // Global Sign Out button
                 headerRight: () => (
                     <Pressable
                         onPress={() => supabase.auth.signOut()}
@@ -30,6 +36,7 @@ export default function RiderTabsLayout() {
                         <LogOut size={20} color={Colors.danger} />
                     </Pressable>
                 ),
+                // Tab bar styling
                 tabBarStyle: {
                     backgroundColor: Colors.surface,
                     borderTopColor: Colors.border,
@@ -42,6 +49,7 @@ export default function RiderTabsLayout() {
                 tabBarLabelStyle: { fontSize: 12, fontWeight: "500" },
             }}
         >
+            {/* Tab 1: Available Parcels */}
             <Tabs.Screen
                 name="pool"
                 options={{
@@ -51,6 +59,8 @@ export default function RiderTabsLayout() {
                     ),
                 }}
             />
+
+            {/* Tab 2: Claimed Parcels */}
             <Tabs.Screen
                 name="assigned"
                 options={{
